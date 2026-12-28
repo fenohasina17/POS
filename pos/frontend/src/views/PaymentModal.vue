@@ -1105,7 +1105,7 @@ watch(
 
 .field-input:focus {
   border-color: theme('colors.primary.500');
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+  box-shadow: 0 0 0 3px rgb(var(--brand-accent, 99 102 241) / 0.1);
 }
 
 .input-wrapper {

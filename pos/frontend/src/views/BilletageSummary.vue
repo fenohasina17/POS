@@ -62,7 +62,7 @@
 
       <!-- Footer -->
       <div class="text-center mt-10 text-[10px] font-bold text-slate-400 border-t pt-4">
-        <p>Gastronomie Pizza - Merci de votre confiance</p>
+        <p>{{ brand.footerName }} - Merci de votre confiance</p>
         <p>{{ currentDateTime }}</p>
       </div>
     </div>
@@ -83,6 +83,7 @@ import Profile from './Profile.vue'
 import { API_BASE_URL } from '@/utils/api'
 import { storage } from '@/utils/storage'
 import { printingService } from '@/services/printing/PrintingService'
+import { brand } from '@/services/branding'
 
 const route = useRoute()
 const router = useRouter()

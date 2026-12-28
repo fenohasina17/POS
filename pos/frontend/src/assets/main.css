@@ -3,12 +3,33 @@
 @tailwind utilities;
 
 /*
- * Thème partagé de la caisse (rouge IGP + ardoise).
+ * Couleur de la société, en « R G B ». Valeurs par défaut : rouge IGP.
+ * Remplacées au chargement si le Central a défini une société
+ * (src/services/branding.js).
+ */
+@layer base {
+  :root {
+    --color-primary-50: 255 245 245;
+    --color-primary-100: 255 225 225;
+    --color-primary-200: 255 196 197;
+    --color-primary-300: 255 154 158;
+    --color-primary-400: 255 107 119;
+    --color-primary-500: 246 64 79;
+    --color-primary-600: 216 31 51;
+    --color-primary-700: 179 18 41;
+    --color-primary-800: 143 15 36;
+    --color-primary-900: 111 13 31;
+    --color-primary-950: 71 7 21;
+  }
+}
+
+/*
+ * Thème partagé de la caisse (couleur de la société + ardoise).
  * Les couleurs nommées (primary, danger, success, warning) sont définies dans
  * tailwind.config.js ; ces classes regroupent les motifs répétés des écrans.
  */
 @layer components {
-  /* En-tête de page : sur-titre rouge, titre, sous-titre, actions à droite */
+  /* En-tête de page : sur-titre coloré, titre, sous-titre, actions à droite */
   .ui-page-header {
     @apply flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-6 py-6 shadow-sm sm:px-8;
   }

@@ -1,9 +1,11 @@
 /**
  * PrintingService - Gestion des impressions et PDF (VERSION SANS LOCALSTORAGE)
  */
+import { brand } from '@/services/branding'
+
 // Champs propres au modèle de ticket client (voir receiptTemplate.js)
 const receiptFields = (d) => ({
-  title: d.title,
+  title: d.title || brand.value.ticketTitle, // addition et duplicata n'en donnent pas
   logoSrc: d.logoSrc,
   ticketNumber: d.ticketNumber ?? d.number,
   posCode: d.posCode,
@@ -42,7 +44,7 @@ class PrintingService {
 
       const printData = {
         printerName: 'receipt', // Caisse par défaut
-        companyName: invoiceData.companyName || 'GASTRONOMY PIZZA',
+        companyName: invoiceData.companyName || brand.value.name.toUpperCase(),
         address: invoiceData.address || 'Antananarivo, Madagascar',
         phone: invoiceData.phone || '034 00 000 00',
         number: invoiceData.number || `FACT-${Date.now()}`,
@@ -103,7 +105,7 @@ class PrintingService {
     }
     try {
       const printData = {
-        companyName: invoiceData.companyName || 'GASTRONOMY PIZZA',
+        companyName: invoiceData.companyName || brand.value.name.toUpperCase(),
         address: invoiceData.address || 'Antananarivo, Madagascar',
         phone: invoiceData.phone || '034 00 000 00',
         number: invoiceData.number || `FACT-${Date.now()}`,
@@ -174,7 +176,7 @@ class PrintingService {
       const printData = {
         printerName: 'receipt',
         savePDF: savePDF,
-        companyName: invoiceData.companyName || 'GASTRONOMY PIZZA',
+        companyName: invoiceData.companyName || brand.value.name.toUpperCase(),
         address: invoiceData.address || 'Antananarivo, Madagascar',
         phone: invoiceData.phone || '034 00 000 00',
         number: invoiceData.number || `FACT-${Date.now()}`,
@@ -222,7 +224,8 @@ class PrintingService {
         actual_cash_amount: Number(session.actual_cash_amount) || 0,
         total_sales: Number(summaryData.total_sales) || 0,
         categories: summaryData.categories || [],
-        payments: summaryData.payments || []
+        payments: summaryData.payments || [],
+        company_name: brand.value.footerName
       };
 
       // 🔴 LA CORRECTION EST ICI 🔴

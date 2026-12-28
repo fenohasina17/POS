@@ -22,13 +22,16 @@
           :class="isSidebarCollapsed ? 'lg:px-2 lg:justify-center' : ''"
         >
           <img
-            src="../assets/logoigp.jpg"
-            alt="Logo International Gastronomy Pizza"
-            class="h-9 w-auto rounded-lg object-cover"
-            :class="isSidebarCollapsed ? 'lg:h-8' : ''"
+            :src="brand.logo"
+            :alt="`Logo ${brand.name}`"
+            class="h-9 w-auto rounded-lg"
+            :class="[
+              brand.isCustom ? 'max-w-[5rem] object-contain' : 'object-cover',
+              isSidebarCollapsed ? (brand.isCustom ? 'lg:h-8 lg:max-w-full' : 'lg:h-8') : '',
+            ]"
           />
           <div v-if="!isSidebarCollapsed" class="hidden lg:block">
-            <p class="text-sm font-semibold text-slate-900">IGP POS</p>
+            <p class="text-sm font-semibold text-slate-900" :class="brand.isCustom ? 'leading-tight' : ''">{{ brand.appName }}</p>
             <p class="text-[10px] text-slate-400">Dashboard restaurants</p>
           </div>
         </div>
@@ -273,9 +276,10 @@
                   class="absolute inset-0 animate-spin rounded-full border-4 border-slate-100 border-t-primary-600"
                 ></div>
                 <img
-                  src="../assets/logoigp.jpg"
+                  :src="brand.logo"
                   alt="Loading"
                   class="h-10 w-10 rounded-full shadow-sm"
+                  :class="brand.isCustom ? 'bg-white object-contain p-1' : ''"
                 />
               </div>
               <div class="flex flex-col items-center gap-2">
@@ -298,6 +302,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterView } from 'vue-router'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { library } from '@fortawesome/fontawesome-svg-core'
+import { brand } from '@/services/branding'
 import {
   faArrowRotateLeft,
   faPrint,

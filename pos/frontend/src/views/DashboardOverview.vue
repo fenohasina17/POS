@@ -704,7 +704,7 @@ const heatmapCellStyle = (amount) => {
   const intensity = Math.min(Math.max(amount / max, 0), 1)
   const alpha = 0.18 + intensity * 0.65
   return {
-    backgroundColor: `rgba(99, 102, 241, ${alpha.toFixed(3)})`,
+    backgroundColor: `rgb(var(--brand-accent, 99 102 241) / ${alpha.toFixed(3)})`,
     color: intensity > 0.45 ? '#ffffff' : '#1e293b',
   }
 }

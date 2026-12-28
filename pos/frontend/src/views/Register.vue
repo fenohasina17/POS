@@ -4,16 +4,16 @@
       <div class="grid w-full grid-cols-1 gap-8 rounded-3xl border border-slate-200 bg-white/90 shadow-2xl backdrop-blur lg:grid-cols-2">
         <div class="flex flex-col justify-between rounded-3xl bg-gradient-to-br from-primary-700 via-primary-600 to-slate-900 p-8 text-white lg:p-12">
           <div class="flex items-center gap-3">
-            <img src="../assets/logoigp.jpg" alt="Logo International Gastronomy Pizza" class="h-14 w-auto rounded-xl bg-white/10 p-1 shadow" />
+            <img :src="brand.logo" :alt="`Logo ${brand.name}`" class="h-14 w-auto rounded-xl p-1 shadow" :class="brand.isCustom ? 'max-w-[10rem] bg-white object-contain' : 'bg-white/10'" />
             <div>
-              <p class="text-sm uppercase tracking-[0.3em] text-white/70">International Gastronomy Pizza</p>
+              <p class="text-sm uppercase tracking-[0.3em] text-white/70">{{ brand.name }}</p>
               <p class="text-xl font-semibold">Système de caisse intégré</p>
             </div>
           </div>
           <div class="mt-16 space-y-6">
             <div>
               <p class="text-sm uppercase tracking-[0.2em] text-white/60">Bienvenue</p>
-              <h1 class="mt-3 text-3xl font-semibold leading-tight sm:text-4xl">Rejoignez l'équipe IGP POS</h1>
+              <h1 class="mt-3 text-3xl font-semibold leading-tight sm:text-4xl">Rejoignez l'équipe {{ brand.appName }}</h1>
             </div>
             <ul class="space-y-3 text-sm text-white/80">
               <li class="flex items-center gap-3">
@@ -46,7 +46,7 @@
           <div class="mb-10">
             <p class="ui-page-eyebrow">Inscription</p>
             <h2 class="mt-3 text-3xl font-semibold text-slate-900">Créer votre compte</h2>
-            <p class="mt-2 text-sm text-slate-500">Renseignez vos informations pour rejoindre l'espace IGP POS.</p>
+            <p class="mt-2 text-sm text-slate-500">Renseignez vos informations pour rejoindre l'espace {{ brand.appName }}.</p>
           </div>
 
           <form class="space-y-5" @submit.prevent="register">
@@ -118,7 +118,7 @@
               <router-link to="/" class="font-semibold text-primary-600 hover:text-primary-700">Se connecter</router-link>
             </p>
             <p class="text-xs text-slate-400">
-              En créant un compte, vous acceptez les conditions d'utilisation et la politique de confidentialité d'IGP POS.
+              En créant un compte, vous acceptez les conditions d'utilisation et la politique de confidentialité{{ brand.isCustom ? '' : ' d\'IGP POS' }}.
             </p>
           </div>
         </div>
@@ -133,6 +133,7 @@ import { useRouter } from 'vue-router'
 import { storage } from '@/utils/storage'
 import axios from 'axios'
 import { API_BASE_URL } from '@/utils/api'
+import { brand } from '@/services/branding'
 
 defineOptions({ name: 'RegisterPage' })
 
