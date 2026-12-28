@@ -206,6 +206,7 @@ const navSections = computed(() => {
       items: [
         ...(isAdmin ? [{ label: 'Utilisateurs', route: 'users',          icon: IconUsers }] : []),
         ...(isAdmin ? [{ label: 'Catalogue',    route: 'catalog',        icon: IconBox   }] : []),
+        ...(isAdmin ? [{ label: 'Sociétés',     route: 'companies',      icon: IconBuilding }] : []),
         { label: 'Gestion',        route: 'terminal-manage', icon: IconCog   },
       ],
     },
