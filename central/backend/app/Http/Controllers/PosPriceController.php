@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CompanyRestaurant;
 use App\Models\PointOfSalePrice;
 use App\Models\Product;
+use App\Support\CompanyAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -62,14 +64,23 @@ class PosPriceController extends Controller
     /**
      * Tableau produit × point de vente pour le dashboard siège.
      * GET /api/pos-prices
+     *
+     * Chaque caisse est comparée au prix de sa société. Une limite de société
+     * masque aussi les produits réservés aux autres.
      */
-    public function index(): JsonResponse
+    public function index(CompanyAccess $access): JsonResponse
     {
+        $companyOf = CompanyRestaurant::pluck('company_id', 'restaurant_id');
         $byRef = PointOfSalePrice::orderBy('restaurant_id')->get()->groupBy('product_ref');
 
-        $products = Product::with('category:id,name,price_editable')
+        $products = Product::with(['category:id,name,price_editable', 'companies:id'])
             ->orderBy('name')
             ->get()
+            ->filter(fn (Product $p) => !$access->isLimited()
+                || $p->all_companies
+                || isset($byRef[$p->ref])
+                || $p->companies->whereIn('id', $access->companyIds())->isNotEmpty())
+            ->values()
             ->map(fn (Product $p) => [
                 'ref'            => $p->ref,
                 'name'           => $p->name,
@@ -81,6 +92,9 @@ class PosPriceController extends Controller
                         'price'             => $row->price,
                         'is_local_override' => $row->is_local_override,
                         'reported_at'       => $row->reported_at,
+                        // Ce que la caisse devrait appliquer
+                        'expected_price'    => $p->priceFor($companyOf[$row->restaurant_id] ?? null),
+                        'sold'              => $p->isSoldBy($companyOf[$row->restaurant_id] ?? null),
                     ],
                 ]),
             ]);

@@ -34,6 +34,12 @@ class CompanyAccess
         return $this->ids !== null || $this->unassignedOnly;
     }
 
+    /** @return int[] sociétés visibles, quand la requête est limitée */
+    public function companyIds(): array
+    {
+        return $this->ids ?? [];
+    }
+
     /** Donnée marquée de sa société (ventes, sessions, alertes…). */
     public function filterByCompany($query, string $column): void
     {
