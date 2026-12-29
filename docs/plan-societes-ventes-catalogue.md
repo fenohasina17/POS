@@ -37,7 +37,14 @@ Ajouts décidés pendant la réalisation :
 - Un test parcourt chaque route de lecture avec un lecteur limité et vérifie qu'aucune donnée d'une autre société ne sort.
 - Vente faite avant un changement de société, reçue après : elle reste à l'ancienne.
 
-## Partie 2 — Catalogue et prix (Central puis caisses)
+## Partie 2 — Catalogue et prix (Central puis caisses) — réalisée
+
+Précisions apportées pendant la réalisation :
+- Un point de vente sans société ne vend que les produits de « toutes les sociétés », au prix commun.
+- Le prix fixé par un gérant dans une catégorie modifiable est gardé si la caisse change de société.
+- L'écran « Prix par point de vente » signale en rouge une caisse qui n'applique pas encore le réglage de sa société.
+- Un lecteur limité ne voit pas les produits réservés aux autres sociétés.
+- Les catégories sans produit à vendre ne sont plus affichées sur les écrans de vente.
 
 ### Central
 - Par produit : « toutes les sociétés » (par défaut) ou une liste, et un prix facultatif par société.
