@@ -4,10 +4,12 @@ namespace App\Models;
 
 use App\Models\Concerns\LimitedToCompany;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class RemoteCashTransaction extends Model
 {
     use LimitedToCompany;
+    use SoftDeletes; // mouvement supprimé sur la caisse
 
     public $timestamps = false;
 

@@ -93,7 +93,7 @@ class ExportController extends Controller
             ? Carbon::parse($request->date_to)->endOfDay()
             : now()->endOfDay();
 
-        $rows = RemoteOrderLine::query()
+        $rows = RemoteOrderLine::ofCompletedSales()
             ->whereNotNull('product_name')
             ->whereBetween('remote_created_at', [$dateFrom, $dateTo])
             ->when($request->terminal_id,  fn($q) => $q->where('terminal_id',  $request->terminal_id))

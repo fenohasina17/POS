@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class CashRegisterSession extends Model
 {
-    use HasFactory, SoftDeletes, \App\Models\Traits\ScopeByPos;
+    use HasFactory, SoftDeletes, \App\Models\Traits\ScopeByPos, \App\Models\Traits\SignalsDeletion;
 
     protected $fillable = [
         // Identifiants

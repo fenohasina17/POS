@@ -33,7 +33,7 @@ class ProductReportController extends Controller
             $terminalIds = collect([$terminalId]);
         }
 
-        $base = RemoteOrderLine::query()
+        $base = RemoteOrderLine::ofCompletedSales()
             ->whereBetween('remote_created_at', [$dateFrom, $dateTo])
             ->whereNotNull('product_name')
             ->when($terminalIds, fn($q) => $q->whereIn('terminal_id', $terminalIds));

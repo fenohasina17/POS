@@ -6,6 +6,7 @@ use App\Models\Sale;
 use App\Models\CashRegisterSession;
 use App\Models\CashTransaction;
 use App\Models\DeletedOrderLine;
+use App\Models\DeletedRecord;
 use App\Models\OrderLine;
 use App\Models\SalePayment;
 use App\Models\SyncLog;
@@ -18,6 +19,11 @@ class SyncService
     // Nombre maximum d'enregistrements envoyés par batch
     // Volontairement petit pour éviter les timeouts et passer dans n'importe quelle connexion
     private const BATCH_SIZE = 50;
+
+    // Suppressions signalées au Central (voir SignalsDeletion)
+    private const DELETIONS = [
+        'deleted_sales', 'deleted_cash_register_sessions', 'deleted_cash_transactions', 'deleted_sale_payments',
+    ];
 
     private string $centralUrl;
     private string $terminalId;
@@ -59,7 +65,10 @@ class SyncService
             // Après les lignes. Un Central plus ancien refuse cette ressource :
             // elle reste en attente jusqu'à sa mise à jour.
             $totalSent += $this->syncModel(DeletedOrderLine::query(), 'deleted_order_lines');
-            $totalSent += $this->syncModel(SalePayment::query(), 'sale_payments');
+            $totalSent += $this->syncModel($this->ofKeptSales(SalePayment::query()), 'sale_payments');
+            foreach (self::DELETIONS as $resource) {
+                $totalSent += $this->syncModel(DeletedRecord::where('resource', $resource), $resource);
+            }
 
             $log->update([
                 'status'       => 'success',
@@ -141,7 +150,7 @@ class SyncService
 
         $readAt = $this->readAt();
 
-        $this->pending(OrderLine::with(['product.category']))
+        $this->pending($this->ofKeptSales(OrderLine::with(['product.category'])))
             ->chunkById(self::BATCH_SIZE, function ($records) use (&$sent, $readAt) {
                 $rows = $records->map(function ($line) {
                     $arr = $line->toArray();
@@ -197,6 +206,15 @@ class SyncService
     }
 
     /**
+     * Lignes et paiements d'une vente supprimée : ils ne partent plus, sinon ils
+     * arriveraient au Central après l'annonce de sa suppression.
+     */
+    private function ofKeptSales($query)
+    {
+        return $query->whereHas('sale');
+    }
+
+    /**
      * Instant de lecture, pris AVANT la requête et reculé d'une seconde
      * (timestamps à la seconde) : un enregistrement modifié pendant l'envoi
      * garde updated_at > synced_at et repart au cycle suivant. Un renvoi en
@@ -231,7 +249,7 @@ class SyncService
                     'terminal_id'   => $this->terminalId,
                     'restaurant_id' => $this->restaurantId,
                     'resource'      => $resource,
-                    'records'       => $records->toArray(),
+                    'records'       => $records->map(fn ($r) => $r instanceof DeletedRecord ? $r->record : $r->toArray())->all(),
                     'sent_at'       => now()->toIso8601String(),
                 ];
 
@@ -292,8 +310,9 @@ class SyncService
         return $this->pending(Sale::query())->count()
             + $this->pending(CashRegisterSession::query())->count()
             + $this->pending(CashTransaction::query())->count()
-            + $this->pending(OrderLine::query())->count()
+            + $this->pending($this->ofKeptSales(OrderLine::query()))->count()
             + $this->pending(DeletedOrderLine::query())->count()
-            + $this->pending(SalePayment::query())->count();
+            + $this->pending($this->ofKeptSales(SalePayment::query()))->count()
+            + $this->pending(DeletedRecord::query())->count();
     }
 }

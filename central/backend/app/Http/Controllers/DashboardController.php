@@ -78,6 +78,7 @@ class DashboardController extends Controller
             ->leftJoin('remote_sales as rs', function ($join) use ($dateFrom, $dateTo, $access) {
                 $join->on('rs.terminal_id', '=', 'terminals.terminal_id')
                      ->where('rs.status', 'completed')
+                     ->whereNull('rs.deleted_at')
                      ->whereBetween('rs.remote_created_at', [$dateFrom, $dateTo]);
                 $access->filterByCompany($join, 'rs.company_id');
             })
@@ -196,7 +197,7 @@ class DashboardController extends Controller
         });
 
         // ── Top produits ─────────────────────────────────────────────────────
-        $topProducts = RemoteOrderLine::select('product_name',
+        $topProducts = RemoteOrderLine::ofCompletedSales()->select('product_name',
                 DB::raw('SUM(quantity) as total_qty'),
                 DB::raw('SUM(total) as total_revenue')
             )
