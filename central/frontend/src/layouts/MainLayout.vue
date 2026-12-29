@@ -87,7 +87,21 @@
             <span class="text-[10px] font-black text-indigo-700 uppercase tracking-tight">Supervision centrale</span>
           </div>
 
-          <div class="flex flex-1 items-center justify-end gap-2">
+          <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
+            <!-- Société affichée -->
+            <select
+              v-if="company.canChoose"
+              :value="company.selected"
+              @change="company.select($event.target.value)"
+              aria-label="Société affichée"
+              class="h-8 min-w-0 max-w-[14rem] truncate rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 outline-none transition hover:border-indigo-200 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100"
+            >
+              <option value="">{{ company.restricted ? 'Toutes mes sociétés' : 'Toutes les sociétés' }}</option>
+              <option v-for="c in company.options" :key="c.id" :value="String(c.id)">{{ c.name }}{{ c.archived ? ' (archivée)' : '' }}</option>
+              <option v-if="!company.restricted" value="none">Sans société</option>
+            </select>
+            <span v-else-if="company.restricted && company.options.length" class="truncate text-xs font-semibold text-slate-600">{{ company.options[0].name }}</span>
+
             <!-- Alertes badge -->
             <button
               v-if="alerts.counts.critical > 0 || alerts.counts.warning > 0"
@@ -139,22 +153,28 @@
 
       <!-- Main -->
       <main class="flex-1 pb-6 pt-14 sm:px-4 lg:px-5 lg:pt-[3.5rem]">
-        <router-view />
+        <p v-if="company.ready && company.restricted && !company.options.length" class="mx-2 mt-4 rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-700">
+          Aucune société ne vous est attribuée : demandez l'accès à un administrateur.
+        </p>
+        <!-- Changer de société recharge l'écran affiché -->
+        <router-view v-if="company.ready" :key="company.selected" />
       </main>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAlertsStore } from '@/stores/alerts'
+import { useCompanyStore } from '@/stores/company'
 
 const router = useRouter()
 const route  = useRoute()
 const auth   = useAuthStore()
 const alerts = useAlertsStore()
+const company = useCompanyStore()
 
 const sidebarOpen      = ref(false)
 const sidebarCollapsed = ref(false)
@@ -207,10 +227,10 @@ const navSections = computed(() => {
         ...(isAdmin ? [{ label: 'Utilisateurs', route: 'users',          icon: IconUsers }] : []),
         ...(isAdmin ? [{ label: 'Catalogue',    route: 'catalog',        icon: IconBox   }] : []),
         ...(isAdmin ? [{ label: 'Sociétés',     route: 'companies',      icon: IconBuilding }] : []),
-        { label: 'Gestion',        route: 'terminal-manage', icon: IconCog   },
+        ...(isAdmin ? [{ label: 'Gestion',      route: 'terminal-manage', icon: IconCog }] : []),
       ],
     },
-  ]
+  ].filter(section => section.items.length)
 })
 // Compatibilité avec isActive
 const navItems = computed(() => navSections.value.flatMap(s => s.items))
@@ -233,6 +253,7 @@ function toggleSidebar() {
 
 async function logout() {
   await auth.logout()
+  company.select('')
   router.push({ name: 'login' })
 }
 
@@ -252,10 +273,13 @@ function handleResize() {
   }
 }
 
-onMounted(() => {
+watch(() => company.selected, () => alerts.fetchCounts())
+
+onMounted(async () => {
   handleResize()
   window.addEventListener('resize', handleResize)
   document.addEventListener('click', handleDocumentClick)
+  await company.load().catch(() => {})
   alerts.fetchCounts()
 })
 

@@ -327,11 +327,13 @@ import { useDashboardStore } from '@/stores/dashboard'
 import { useTerminalsStore } from '@/stores/terminals'
 import AlertBanner from '@/components/AlertBanner.vue'
 import ExportButton from '@/components/ExportButton.vue'
-import echo from '@/utils/echo'
+import { useCompanyStore } from '@/stores/company'
+import { onActivity } from '@/utils/echo'
 import { fmt, fmtShort } from '@/utils/formatters'
 
 const store     = useDashboardStore()
 const termStore = useTerminalsStore()
+const company   = useCompanyStore()
 
 const today   = new Date().toISOString().slice(0, 10)
 const topMode = ref('revenue')
@@ -484,14 +486,15 @@ const badgeColors = ['bg-indigo-100 text-indigo-700', 'bg-sky-100 text-sky-700',
 
 // ── Lifecycle ────────────────────────────────────────────────────────────────
 let interval
+let stopListening
 onMounted(() => {
   store.fetch()
   termStore.fetchAll()
   interval = setInterval(() => store.fetch(), 30_000)
-  echo.channel('central-dashboard').listen('.terminal.data', () => applyFilters())
+  stopListening = onActivity(company.channels, '.terminal.data', () => applyFilters())
 })
 onUnmounted(() => {
   clearInterval(interval)
-  echo.leaveChannel('central-dashboard')
+  stopListening()
 })
 </script>

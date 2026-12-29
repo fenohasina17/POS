@@ -22,18 +22,25 @@
         <div class="space-y-4 p-5">
           <div class="flex items-center gap-4">
             <img :src="c.logo" :alt="`Logo ${c.name}`" class="h-14 w-20 shrink-0 object-contain" />
-            <h2 class="min-w-0 break-words text-base font-black text-slate-900">{{ c.name }}</h2>
+            <h2 class="min-w-0 break-words text-base font-black text-slate-900">
+              {{ c.name }}
+              <span v-if="c.archived" class="ml-1 rounded-full bg-slate-100 px-2 py-0.5 align-middle text-[10px] font-black uppercase tracking-wide text-slate-500">Archivée</span>
+            </h2>
           </div>
           <div>
             <p class="mb-1.5 text-[10px] font-black uppercase tracking-wide text-slate-400">Points de vente</p>
             <div class="flex flex-wrap gap-1.5">
               <span v-for="r in c.restaurants" :key="r" class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{{ r }}</span>
-              <span v-if="!c.restaurants.length" class="text-xs text-amber-600">Aucun : cette identité n'est encore affichée nulle part</span>
+              <span v-if="c.archived" class="text-xs text-slate-400">Ses ventes restent dans les rapports.</span>
+              <span v-else-if="!c.restaurants.length" class="text-xs text-amber-600">Aucun : cette identité n'est encore affichée nulle part</span>
             </div>
           </div>
-          <div class="flex justify-end gap-2">
+          <div v-if="c.archived" class="flex justify-end">
+            <button @click="restore(c)" :disabled="busy" class="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600 hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-50 transition">Réactiver</button>
+          </div>
+          <div v-else class="flex justify-end gap-2">
             <button @click="openModal(c)" class="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600 hover:border-indigo-300 hover:text-indigo-600 transition">Modifier</button>
-            <button @click="askDelete(c)" class="rounded-lg border border-red-100 px-3 py-1 text-xs font-semibold text-red-500 hover:bg-red-50 transition">Supprimer</button>
+            <button @click="askDelete(c)" class="rounded-lg border border-red-100 px-3 py-1 text-xs font-semibold text-red-500 hover:bg-red-50 transition">{{ c.has_activity ? 'Archiver' : 'Supprimer' }}</button>
           </div>
         </div>
       </article>
@@ -106,13 +113,20 @@
             <fieldset>
               <legend class="mb-1 text-xs font-semibold text-slate-600">Points de vente de cette société</legend>
               <div class="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
-                <label v-for="r in restaurants" :key="r.restaurant_id" class="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-50">
-                  <input v-model="form.restaurants" type="checkbox" :value="r.restaurant_id" class="h-4 w-4 accent-indigo-600" />
-                  <span class="font-semibold text-slate-700">{{ r.restaurant_id }}</span>
-                  <span v-if="otherCompany(r)" class="text-xs text-amber-600">actuellement : {{ otherCompany(r) }}</span>
-                </label>
+                <div v-for="r in restaurants" :key="r.restaurant_id">
+                  <label class="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-50">
+                    <input v-model="form.restaurants" type="checkbox" :value="r.restaurant_id" class="h-4 w-4 accent-indigo-600" />
+                    <span class="font-semibold text-slate-700">{{ r.restaurant_id }}</span>
+                    <span v-if="otherCompany(r)" class="text-xs text-amber-600">actuellement : {{ otherCompany(r) }}</span>
+                  </label>
+                  <label v-if="joinsWithHistory(r)" class="ml-8 flex cursor-pointer items-start gap-2 pb-1 text-xs text-slate-500">
+                    <input v-model="form.corrections" type="checkbox" :value="r.restaurant_id" class="mt-0.5 accent-indigo-600" />
+                    <span>Le rattachement actuel était une erreur : reprendre aussi ses ventes</span>
+                  </label>
+                </div>
                 <p v-if="!restaurants.length" class="px-2 py-1 text-xs text-slate-400">Aucune caisse ne s'est encore connectée au Central.</p>
               </div>
+              <p class="mt-1 text-[11px] text-slate-400">Un point de vente qui change de société laisse ses ventes passées à l'ancienne. Le premier rattachement reprend toutes ses ventes.</p>
             </fieldset>
           </div>
 
@@ -164,14 +178,15 @@
     <!-- Confirmation suppression -->
     <div v-if="deleteTarget" class="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-slate-900/50 p-4">
       <div class="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow-xl">
-        <h2 class="text-base font-black text-slate-900">Supprimer la société ?</h2>
+        <h2 class="text-base font-black text-slate-900">{{ deleteTarget.has_activity ? 'Archiver' : 'Supprimer' }} la société ?</h2>
         <p class="text-sm text-slate-500">
-          Les caisses de <strong>{{ deleteTarget.name }}</strong> reprendront l'identité d'origine. Les ventes ne sont pas touchées.
+          Les caisses de <strong>{{ deleteTarget.name }}</strong> reprendront l'identité d'origine.
+          {{ deleteTarget.has_activity ? 'Ses ventes restent dans les rapports, et vous pourrez la réactiver.' : 'Elle n\'a aucune vente.' }}
         </p>
         <p v-if="error" class="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{{ error }}</p>
         <div class="flex justify-end gap-2">
           <button @click="deleteTarget = null" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition">Annuler</button>
-          <button @click="doDelete" :disabled="busy" class="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600 disabled:opacity-50 transition">Supprimer</button>
+          <button @click="doDelete" :disabled="busy" class="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600 disabled:opacity-50 transition">{{ deleteTarget.has_activity ? 'Archiver' : 'Supprimer' }}</button>
         </div>
       </div>
     </div>
@@ -182,6 +197,9 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import api from '@/utils/api'
+import { useCompanyStore } from '@/stores/company'
+
+const companyStore = useCompanyStore()
 
 const companies    = ref([])
 const restaurants  = ref([])
@@ -196,7 +214,7 @@ const error        = ref('')
 const logoInput   = ref(null)
 const ticketInput = ref(null)
 
-const form = ref({ name: '', primary_color: '#d81f33', restaurants: [] })
+const form = ref({ name: '', primary_color: '#d81f33', restaurants: [], corrections: [] })
 // Fichiers choisis, pas encore enregistrés
 const files = reactive({ logo: null, ticket_logo: null, ticket_reset: false })
 // Ce que montre l'aperçu : calculé par le Central, comme sur les caisses
@@ -222,6 +240,11 @@ function otherCompany(r) {
   return companies.value.find(c => c.id === r.company_id)?.name
 }
 
+// Point de vente ajouté ici alors qu'il a déjà eu une société
+const joinsWithHistory = (r) => r.has_history
+  && r.company_id !== editing.value?.id
+  && form.value.restaurants.includes(r.restaurant_id)
+
 function message(e) {
   if (e.response?.status === 413) return 'Image trop lourde.'
   const errs = e.response?.data?.errors
@@ -242,12 +265,29 @@ async function load() {
   }
 }
 
+// La liste, et le sélecteur en haut de l'écran
+const refresh = () => Promise.all([load(), companyStore.load().catch(() => {})])
+
+async function restore(company) {
+  busy.value = true
+  loadError.value = ''
+  try {
+    await api.post(`/companies/${company.id}/restore`)
+    await refresh()
+  } catch (e) {
+    loadError.value = message(e)
+  } finally {
+    busy.value = false
+  }
+}
+
 function openModal(company) {
   editing.value = company
   form.value = {
     name: company?.name ?? '',
     primary_color: company?.primary_color ?? '#d81f33',
     restaurants: [...(company?.restaurants ?? [])],
+    corrections: [],
   }
   Object.assign(files, { logo: null, ticket_logo: null, ticket_reset: false })
   Object.assign(view, { logo: company?.logo ?? null, ticket_logo: company?.ticket_logo ?? null, palette: company?.palette ?? null })
@@ -364,6 +404,9 @@ async function save() {
     body.append('name', form.value.name)
     body.append('primary_color', form.value.primary_color)
     form.value.restaurants.forEach(r => body.append('restaurants[]', r))
+    form.value.corrections
+      .filter(r => form.value.restaurants.includes(r))
+      .forEach(r => body.append('corrections[]', r))
     if (files.logo) body.append('logo', files.logo)
     if (files.ticket_logo) body.append('ticket_logo', files.ticket_logo)
     if (files.ticket_reset) body.append('ticket_logo_reset', '1')
@@ -372,7 +415,7 @@ async function save() {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
     modal.value = false
-    await load()
+    await refresh()
   } catch (e) {
     error.value = message(e)
   } finally {
@@ -391,7 +434,7 @@ async function doDelete() {
   try {
     await api.delete(`/companies/${deleteTarget.value.id}`)
     deleteTarget.value = null
-    await load()
+    await refresh()
   } catch (e) {
     error.value = message(e)
   } finally {
