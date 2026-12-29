@@ -127,7 +127,7 @@
 
           <!-- Message de remerciement discret -->
           <div class="mt-4 text-center opacity-30">
-            <p class="text-[8px] font-black uppercase tracking-[0.3em]">Gastronomie Pizza</p>
+            <p class="text-[8px] font-black uppercase tracking-[0.3em]">{{ brand.footerName }}</p>
           </div>
         </div>
       </div>
@@ -160,9 +160,9 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { printingService } from '@/services/printing/PrintingService'
+import { brand } from '@/services/branding'
 import { buildReceiptHTML, formatServiceLabel } from '@/services/printing/receiptTemplate'
 import { storage } from '@/utils/storage'
-import logoUrl from '@/assets/logo-ticket-nb.png' // Logo noir et blanc pour l'imprimante thermique
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { library } from '@fortawesome/fontawesome-svg-core'
 import {
@@ -248,10 +248,12 @@ const closeModal = () => emit('close-modal')
 const showTicketPreview = ref(false)
 const previewHeight = ref(600)
 const logoDataUrl = ref('')
+let loadedLogoUrl = null
 
 // Le logo est transmis en data URL : la fenêtre d'impression Electron est une page data: isolée
 const loadLogo = async () => {
-  if (logoDataUrl.value) return logoDataUrl.value
+  const logoUrl = brand.value.ticketLogo
+  if (loadedLogoUrl === logoUrl) return logoDataUrl.value
   try {
     const blob = await (await fetch(logoUrl)).blob()
     logoDataUrl.value = await new Promise((resolve, reject) => {
@@ -260,6 +262,7 @@ const loadLogo = async () => {
       reader.onerror = reject
       reader.readAsDataURL(blob)
     })
+    loadedLogoUrl = logoUrl
   } catch (e) {
     console.warn('[TICKET] Logo indisponible :', e)
   }
@@ -300,8 +303,8 @@ const receiptData = computed(() => {
   const changeAmount = totals.change_amount ?? (amountReceived !== null ? Math.max(0, amountReceived - finalTotal.value) : null)
 
   return {
-    title: 'LA GASTRONOMIE PIZZA',
-    logoSrc: logoDataUrl.value || logoUrl,
+    title: brand.value.ticketTitle,
+    logoSrc: logoDataUrl.value || brand.value.ticketLogo,
     ticketNumber: ticketNumber.value,
     posCode: sale.point_of_sale_name ?? activePos.name ?? '',
     cashierName: sale.cashier_name ?? auth.user?.name ?? '',
@@ -341,7 +344,7 @@ watch(() => props.isOpen, (open) => { if (open) loadLogo() }, { immediate: true 
 // Préparer les données d'impression
 const prepareInvoiceData = () => {
   const invoiceData = {
-    companyName: 'INTERNATIONAL GASTRONOMY PIZZA',
+    companyName: brand.value.name.toUpperCase(),
     address: 'Antananarivo, Madagascar',
     phone: '034 00 000 00',
     number: props.invoiceNumber || 'REC-' + Date.now(),

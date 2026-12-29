@@ -287,10 +287,10 @@ export default {
 .table-box.out_of_order { background-color: #64748b; }
 
 .table-box.selected-table {
-  outline: 4px solid theme('colors.primary.600'); /* Bleu Indigo */
+  outline: 4px solid rgb(var(--color-primary-600)); /* Bleu Indigo */
   outline-offset: 2px;
   transform: scale(1.1);
-  box-shadow: 0 0 20px rgba(79, 70, 229, 0.5);
+  box-shadow: 0 0 20px rgb(var(--brand-accent, 79 70 229) / 0.5);
 }
 
 .table-box.locked {
@@ -317,5 +317,5 @@ export default {
   font-weight: 600;
   cursor: pointer;
 }
-.btn-refresh { background: theme('colors.primary.500'); color: white; border: none; }
+.btn-refresh { background: rgb(var(--color-primary-500)); color: white; border: none; }
 </style>

@@ -121,7 +121,7 @@ export const RECEIPT_STYLES = `
   body { font-family: Arial, Helvetica, sans-serif; width: 80mm; padding: 8mm 6mm 8mm; font-size: 11px; line-height: 1.25; }
   .title { font-size: 15px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.2px; text-align: center; margin-bottom: 3mm; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 2mm; margin-bottom: 3mm; }
-  .logo { width: 38mm; height: auto; display: block; }
+  .logo { width: 38mm; height: auto; max-height: 30mm; object-fit: contain; object-position: left center; display: block; }
   .ticket { text-align: center; flex: 1; }
   .ticket-label { font-size: 12px; }
   .ticket-number { font-size: 26px; font-weight: 900; line-height: 1.05; }
@@ -149,7 +149,7 @@ export const RECEIPT_STYLES = `
 
 /**
  * @param {object} data
- * @param {string} [data.title]           Titre en tête (« LA GASTRONOMIE PIZZA »)
+ * @param {string} [data.title]           Titre en tête : nom de la société (« LA GASTRONOMIE PIZZA » par défaut)
  * @param {string} [data.logoSrc]         URL ou data URL du logo
  * @param {string|number} data.ticketNumber
  * @param {string} [data.posCode]         Code du point de vente

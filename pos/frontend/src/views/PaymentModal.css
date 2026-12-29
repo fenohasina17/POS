@@ -345,7 +345,7 @@
 .row-input:focus {
   border-color: theme('colors.primary.600');
   outline: none;
-  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.1);
+  box-shadow: 0 0 0 2px rgb(var(--brand-accent, 79 70 229) / 0.1);
 }
 
 .row-hint {
@@ -424,7 +424,7 @@
   background: theme('colors.primary.600');
   color: #ffffff;
   border-color: theme('colors.primary.600');
-  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+  box-shadow: 0 4px 12px rgb(var(--brand-accent, 79 70 229) / 0.3);
 }
 
 .method-btn .check {
@@ -469,7 +469,7 @@
   background: theme('colors.primary.600');
   color: #ffffff;
   transform: scale(1.02);
-  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+  box-shadow: 0 4px 12px rgb(var(--brand-accent, 79 70 229) / 0.3);
 }
 
 .keypad-btn:disabled {
@@ -511,7 +511,7 @@
 .add-payment-btn:hover:not(:disabled) {
   background: theme('colors.primary.700');
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+  box-shadow: 0 4px 12px rgb(var(--brand-accent, 79 70 229) / 0.3);
 }
 
 .add-payment-btn:disabled {
@@ -680,13 +680,13 @@
 .payment-footer .primary {
   background: theme('colors.primary.600');
   color: #ffffff;
-  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+  box-shadow: 0 4px 12px rgb(var(--brand-accent, 79 70 229) / 0.3);
 }
 
 .payment-footer .primary:hover:not(:disabled) {
   background: theme('colors.primary.700');
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.4);
+  box-shadow: 0 6px 16px rgb(var(--brand-accent, 79 70 229) / 0.4);
 }
 
 .payment-footer .primary:disabled {
@@ -750,7 +750,7 @@
 .notes-section input:focus {
   border-color: theme('colors.primary.600');
   outline: none;
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+  box-shadow: 0 0 0 3px rgb(var(--brand-accent, 79 70 229) / 0.1);
 }
 
 /* RESPONSIVE */

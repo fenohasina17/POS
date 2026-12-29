@@ -1,6 +1,7 @@
 import './assets/main.css'
 import 'flowbite';
 import './services/echo' // <--- Initialisation WebSocket (Reverb)
+import { refreshBranding, restoreBranding } from './services/branding'
 
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
@@ -60,4 +61,15 @@ app.component('font-awesome-icon', FontAwesomeIcon)
 
 app.use(createPinia())
 app.use(router)
+
+// Nom, logo et couleurs de la société : dernière identité connue tout de
+// suite, puis relue au chargement, à chaque passage par la connexion et dès
+// que la synchro signale un changement.
+restoreBranding()
+refreshBranding()
+router.afterEach((to) => {
+  if (to.name === 'login') refreshBranding()
+})
+window.Echo?.channel('catalog').listen('BrandingUpdated', refreshBranding)
+
 app.mount('#app')

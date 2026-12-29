@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\PointOfSaleController;
+use App\Http\Controllers\BrandingController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PricingController;
@@ -75,6 +76,9 @@ Route::middleware('throttle:auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->name('login');
     Route::post('/register', [AuthController::class, 'register']);
 });
+
+// Nom, logo et couleurs de la société (affichés dès l'écran de connexion)
+Route::get('/branding', [BrandingController::class, 'show']);
 
 // Toutes les routes protégées par Sanctum
 Route::middleware('auth:sanctum')->group(function () {

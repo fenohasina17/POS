@@ -876,7 +876,7 @@ onMounted(async () => {
 .cash-register-card.selected {
   border-color: theme('colors.primary.600') !important;
   background: linear-gradient(135deg, theme('colors.primary.50') 0%, theme('colors.primary.100') 100%) !important;
-  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25), 0 0 0 2px rgba(79, 70, 229, 0.1);
+  box-shadow: 0 4px 12px rgb(var(--brand-accent, 79 70 229) / 0.25), 0 0 0 2px rgb(var(--brand-accent, 79 70 229) / 0.1);
   transform: scale(1.02);
 }
 
@@ -923,7 +923,7 @@ onMounted(async () => {
 /* Style de focus pour la recherche */
 input:focus {
   border-color: theme('colors.primary.500');
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+  box-shadow: 0 0 0 3px rgb(var(--brand-accent, 99 102 241) / 0.1);
 }
 
 /* ========== STYLES POUR LE MODAL RÉSUMÉ ========== */
@@ -945,7 +945,7 @@ input:focus {
   border: 1px solid rgb(226 232 240 / 0.95);
   border-radius: 1.75rem;
   overflow: hidden;
-  background: radial-gradient(circle at top right, rgb(224 231 255 / 0.85), transparent 30%), linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  background: radial-gradient(circle at top right, rgb(var(--brand-accent-soft, 224 231 255) / 0.85), transparent 30%), linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
   box-shadow: 0 32px 80px -36px rgba(15, 23, 42, 0.45);
 }
 
@@ -965,7 +965,7 @@ input:focus {
   font-weight: 700;
   letter-spacing: 0.28em;
   text-transform: uppercase;
-  color: rgb(99 102 241);
+  color: rgb(var(--brand-accent, 99 102 241));
 }
 
 .summary-modal-title {
@@ -1067,12 +1067,12 @@ input:focus {
   border: 1px solid transparent;
   background: linear-gradient(135deg, theme('colors.primary.600') 0%, theme('colors.primary.700') 100%);
   color: #fff;
-  box-shadow: 0 20px 36px -24px rgba(79, 70, 229, 0.8);
+  box-shadow: 0 20px 36px -24px rgb(var(--brand-accent, 79 70 229) / 0.8);
 }
 
 .summary-action-primary:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 24px 42px -24px rgba(79, 70, 229, 0.95);
+  box-shadow: 0 24px 42px -24px rgb(var(--brand-accent, 79 70 229) / 0.95);
 }
 
 .summary-action-secondary {

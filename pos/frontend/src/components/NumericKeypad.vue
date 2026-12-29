@@ -82,9 +82,9 @@ const onKeyClick = (key) => {
 }
 
 .keypad-btn:hover:not(:disabled) {
-  background: theme('colors.primary.50');
-  border-color: theme('colors.primary.300');
-  color: theme('colors.primary.600');
+  background: rgb(var(--color-primary-50));
+  border-color: rgb(var(--color-primary-300));
+  color: rgb(var(--color-primary-600));
 }
 .keypad-btn:active:not(:disabled) {
   transform: scale(0.95);

@@ -236,7 +236,7 @@ function generateHTML(arg, type) {
       
       <div class="divider"></div>
       <div class="footer">
-        <p>Gastronomie Pizza - Merci</p>
+        <p>${arg.companyName} - Merci</p>
         <p>${new Date().toLocaleString('fr-FR')}</p>
       </div>
     </body>
@@ -373,7 +373,9 @@ async function handlePrint(arg, type) {
         otherStations: otherStationsText(arg.tableInfo?.stations, arg.printerName)
       }, type);
     } else {
-      htmlContent = generateHTML(arg, type);
+      // Nom de la société en pied de récapitulatif (échappé : il vient d'un réglage)
+      const { escapeHtml } = await loadReceiptTemplate();
+      htmlContent = generateHTML({ ...arg, companyName: escapeHtml(arg.company_name || 'Gastronomie Pizza') }, type);
     }
 
     printWindow = new BrowserWindow({

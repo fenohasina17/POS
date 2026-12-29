@@ -4,6 +4,7 @@ use App\Http\Controllers\AlertController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PosPriceController;
@@ -61,6 +62,7 @@ Route::middleware(ValidateCentralApiKey::class)->group(function () {
     Route::post('/sync/import-historical',[SyncController::class, 'importHistorical']);
     Route::get('/catalog',                [CatalogController::class, 'index']);
     Route::get('/catalog/images/{ref}',   [CatalogController::class, 'image']);
+    Route::get('/branding',               [CompanyController::class, 'branding']);
     Route::post('/sync/prices',           [PosPriceController::class, 'receive']);
 });
 
@@ -101,6 +103,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/categories',          [CategoryController::class, 'store']);
         Route::put('/categories/{category}',[CategoryController::class, 'update']);
         Route::delete('/categories/{category}',[CategoryController::class, 'destroy']);
+
+        // Sociétés (marques) : identité visuelle des caisses
+        Route::get('/companies',              [CompanyController::class, 'index']);
+        Route::post('/companies',             [CompanyController::class, 'store']);
+        Route::post('/companies/preview',     [CompanyController::class, 'preview']);
+        Route::put('/companies/{company}',    [CompanyController::class, 'update']);
+        Route::delete('/companies/{company}', [CompanyController::class, 'destroy']);
 
         Route::get('/catalog-products',           [ProductController::class, 'index']);
         Route::post('/catalog-products',          [ProductController::class, 'store']);

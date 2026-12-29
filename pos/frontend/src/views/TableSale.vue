@@ -912,7 +912,6 @@ const printBill = async () => {
   isProcessing.value = true
   try {
     const billData = {
-      companyName: 'INTERNATIONAL GASTRONOMY PIZZA',
       address: 'Antananarivo, Madagascar',
       number: 'ADD-' + (currentPendingOrder.value.ticket_number || currentPendingOrder.value.id),
       date: new Date().toLocaleString('fr-FR'),

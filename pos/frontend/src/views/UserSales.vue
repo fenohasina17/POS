@@ -387,7 +387,6 @@ const printDuplicateSale = async (sale) => {
   }
 
   const invoiceData = {
-    companyName: 'INTERNATIONAL GASTRONOMY PIZZA',
     address: 'Antananarivo, Madagascar',
     number: saleToPrint.sale_number || saleToPrint.ticket_number || 'DUP-' + saleToPrint.id,
     date: formatDate(saleToPrint.created_at),

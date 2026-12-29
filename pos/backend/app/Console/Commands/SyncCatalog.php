@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Events\BrandingUpdated;
 use App\Events\ProductCatalogUpdated;
+use App\Services\BrandingSyncService;
 use App\Services\CatalogSyncService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
@@ -10,13 +12,25 @@ use Illuminate\Support\Facades\Log;
 class SyncCatalog extends Command
 {
     protected $signature   = 'pos:sync-catalog';
-    protected $description = 'Récupère le catalogue produits depuis le serveur central';
+    protected $description = 'Récupère le catalogue produits et l\'identité de la société depuis le serveur central';
 
-    public function handle(CatalogSyncService $catalogSyncService): int
+    public function handle(CatalogSyncService $catalogSyncService, BrandingSyncService $brandingSyncService): int
     {
         if (empty(config('sync.central_url'))) {
             $this->warn('CENTRAL_SERVER_URL non configuré — sync catalogue désactivé.');
             return self::SUCCESS;
+        }
+
+        if ($brandingSyncService->pull()) {
+            $this->line('  Nom, logo et couleurs de la société mis à jour.');
+            try {
+                event(new BrandingUpdated());
+            } catch (\Throwable $e) {
+                // Les écrans se mettront à jour au prochain chargement.
+                Log::warning('SyncCatalog: écrans non prévenus du changement d\'identité', [
+                    'error' => $e->getMessage(),
+                ]);
+            }
         }
 
         $this->info('Synchronisation du catalogue en cours...');

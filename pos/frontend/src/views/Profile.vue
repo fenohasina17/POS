@@ -453,11 +453,11 @@ const navigateTo = (routeName) => {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 32px;
-  background: linear-gradient(135deg, rgba(37, 99, 235, 0.96), rgba(30, 64, 175, 0.9));
+  background: linear-gradient(135deg, rgb(var(--brand-accent, 37 99 235) / 0.96), rgb(var(--brand-accent-dark, 30 64 175) / 0.9));
   color: #fff;
   border-radius: 32px;
   padding: 40px;
-  box-shadow: 0 32px 70px rgba(30, 64, 175, 0.35);
+  box-shadow: 0 32px 70px rgb(var(--brand-accent-dark, 30 64 175) / 0.35);
   border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
@@ -509,7 +509,7 @@ const navigateTo = (routeName) => {
 
 .pos-hero-button.primary {
   background: #fff;
-  color: #1d4ed8;
+  color: rgb(var(--brand-accent-dark, 29 78 216));
   border-color: transparent;
 }
 
@@ -609,7 +609,7 @@ const navigateTo = (routeName) => {
 
 .pos-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 20px 42px rgba(37, 99, 235, 0.13);
+  box-shadow: 0 20px 42px rgb(var(--brand-accent, 37 99 235) / 0.13);
 }
 
 .pos-card.muted {
@@ -617,7 +617,7 @@ const navigateTo = (routeName) => {
 }
 
 .pos-card.admin {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 64, 175, 0.88));
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgb(var(--brand-accent-dark, 30 64 175) / 0.88));
   color: #fff;
   border-color: rgba(148, 163, 184, 0.4);
 }
@@ -626,7 +626,7 @@ const navigateTo = (routeName) => {
   width: 48px;
   height: 48px;
   border-radius: 16px;
-  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  background: linear-gradient(135deg, rgb(var(--brand-accent, 37 99 235)), rgb(var(--brand-accent-dark, 29 78 216)));
   color: #fff;
   display: flex;
   align-items: center;
@@ -649,7 +649,7 @@ const navigateTo = (routeName) => {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #2563eb;
+  color: rgb(var(--brand-accent, 37 99 235));
   font-weight: 600;
 }
 
