@@ -217,6 +217,7 @@ const saveChanges = async () => {
   try {
     const payload = {
       orderlines: orderLines.value.map(line => ({
+        id: line.id,
         product_id: line.product_id,
         quantity: line.quantity,
         price: line.price

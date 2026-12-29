@@ -1671,6 +1671,7 @@ class SaleController extends Controller
 
             $request->validate([
                 'orderlines' => 'required|array',
+                'orderlines.*.id' => 'nullable|integer',
                 'orderlines.*.product_id' => [
                     'required',
                     $this->sellableIn($sale),
@@ -1686,18 +1687,7 @@ class SaleController extends Controller
 
             DB::beginTransaction();
 
-            // Supprimer les anciennes lignes
-            $sale->orderlines()->delete();
-
-            // Ajouter les nouvelles lignes
-            foreach ($request->orderlines as $line) {
-                $sale->orderlines()->create([
-                    'product_id' => $line['product_id'],
-                    'quantity' => $line['quantity'],
-                    'price' => $line['price'],
-                    'total' => $line['quantity'] * $line['price'],
-                ]);
-            }
+            $this->saleService->replaceLines($sale, $request->orderlines);
 
             // Recalculer les totaux
             $totalAmount = $sale->orderlines()->sum('total');
@@ -1771,6 +1761,7 @@ class SaleController extends Controller
                 'status' => 'sometimes|in:pending,completed,cancelled',
                 'notes' => 'nullable|string',
                 'orderlines' => 'sometimes|array',
+                'orderlines.*.id' => 'nullable|integer',
                 'orderlines.*.product_id' => [
                     'required',
                     $this->sellableIn($sale),
@@ -1790,16 +1781,7 @@ class SaleController extends Controller
 
             // Mise à jour des orderlines si envoyées
             if (isset($validated['orderlines'])) {
-                $sale->orderlines()->delete();
-
-                foreach ($validated['orderlines'] as $line) {
-                    $sale->orderlines()->create([
-                        'product_id' => $line['product_id'],
-                        'quantity' => $line['quantity'],
-                        'price' => $line['price'],
-                        'total' => $line['quantity'] * $line['price'],
-                    ]);
-                }
+                $this->saleService->replaceLines($sale, $validated['orderlines']);
             }
 
             $sale->refresh();

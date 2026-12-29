@@ -272,6 +272,50 @@ class SaleService
     }
 
     /**
+     * Remplace le contenu d'une vente en gardant les lignes qui y sont déjà :
+     * leur identifiant, leur date et leur choix sur place / à emporter.
+     *
+     * @param array $lines [['id' => ?int, 'product_id' => int, 'quantity' => int, 'price' => float], ...]
+     */
+    public function replaceLines(Sale $sale, array $lines): void
+    {
+        $left = $sale->orderLines()->orderBy('id')->get()->keyBy('id');
+        $kept = [];
+
+        // De la correspondance la plus sûre à la plus large, pour qu'une ligne
+        // sans identifiant ne prenne pas la place d'une autre.
+        $sameProduct = fn ($old, $new) => (int) $old->product_id === (int) $new['product_id'];
+        foreach ([
+            fn ($old, $new) => $sameProduct($old, $new) && $old->id === (int) ($new['id'] ?? 0),
+            fn ($old, $new) => $sameProduct($old, $new) && (float) $old->price === (float) $new['price'],
+            $sameProduct,
+        ] as $matches) {
+            foreach (array_diff_key($lines, $kept) as $i => $new) {
+                if ($old = $left->first(fn ($old) => $matches($old, $new))) {
+                    $kept[$i] = $left->pull($old->id);
+                }
+            }
+        }
+
+        $left->each->delete();
+
+        foreach ($lines as $i => $new) {
+            $values = [
+                'quantity' => $new['quantity'],
+                'price' => $new['price'],
+                'total' => $new['quantity'] * $new['price'],
+            ];
+
+            isset($kept[$i]) ? $kept[$i]->update($values) : $sale->orderLines()->create($values + [
+                'product_id' => $new['product_id'],
+                'service_type' => $sale->service_type === Sale::SERVICE_MIXTE ? Sale::SERVICE_SUR_PLACE : $sale->service_type,
+            ]);
+        }
+
+        $this->refreshServiceType($sale);
+    }
+
+    /**
      * Crée une vente complète (payée immédiatement)
      *
      * @param array $data Données de la vente
@@ -501,7 +545,7 @@ class SaleService
                     throw new SaleServiceException("Seules les commandes en attente peuvent être modifiées.");
                 }
 
-                $sale->orderLines()->whereIn('id', $orderLineIds)->delete();
+                $sale->orderLines()->whereIn('id', $orderLineIds)->get()->each->delete();
 
                 $totalAmount = $sale->orderLines()->sum('total');
                 $finalAmount = $totalAmount * (1 - ($sale->discount_percentage / 100));
