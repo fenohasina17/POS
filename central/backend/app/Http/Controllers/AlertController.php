@@ -24,9 +24,10 @@ class AlertController extends Controller
         return response()->json($query->limit(200)->get());
     }
 
-    public function resolve(Alert $alert)
+    public function resolve(string $alert)
     {
-        $alert->update(['resolved_at' => now()]);
+        // Recherche ici plutôt que par la route : elle respecte la limite de société.
+        Alert::findOrFail($alert)->update(['resolved_at' => now()]);
         return response()->json(['message' => 'Alerte résolue.']);
     }
 

@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Company;
+use App\Models\CompanyPeriod;
 use App\Models\CompanyRestaurant;
 use App\Models\Terminal;
 use App\Services\BrandingService;
+use App\Services\CompanyAttributionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -36,7 +38,7 @@ class CompanyController extends Controller
         'logo.required'       => 'Le logo est obligatoire.',
     ];
 
-    public function __construct(private BrandingService $branding)
+    public function __construct(private BrandingService $branding, private CompanyAttributionService $attribution)
     {
     }
 
@@ -44,6 +46,7 @@ class CompanyController extends Controller
     public function index(): JsonResponse
     {
         $assigned = CompanyRestaurant::pluck('company_id', 'restaurant_id');
+        $known = CompanyPeriod::whereNotNull('company_id')->distinct()->pluck('restaurant_id')->flip();
 
         return response()->json([
             'companies'   => Company::orderBy('name')->get()->map(fn (Company $c) => $this->format($c)),
@@ -55,7 +58,12 @@ class CompanyController extends Controller
                 ->unique()
                 ->sort(SORT_NATURAL)
                 ->values()
-                ->map(fn (string $id) => ['restaurant_id' => $id, 'company_id' => $assigned[$id] ?? null]),
+                ->map(fn (string $id) => [
+                    'restaurant_id' => $id,
+                    'company_id' => $assigned[$id] ?? null,
+                    // A déjà eu une société : ses ventes passées lui restent.
+                    'has_history' => $known->has($id),
+                ]),
         ]);
     }
 
@@ -110,15 +118,63 @@ class CompanyController extends Controller
     /** PUT /api/companies/{company} (POST + _method=PUT pour l'envoi de fichiers) */
     public function update(Request $request, Company $company): JsonResponse
     {
+        if ($company->archived_at) {
+            return response()->json(['message' => 'Société archivée : réactivez-la avant de la modifier.'], 422);
+        }
+
         return $this->save($request, $company, 200);
     }
 
-    /** DELETE /api/companies/{company} — ses caisses reprennent l'identité d'origine. */
+    /**
+     * DELETE /api/companies/{company} — ses caisses reprennent l'identité
+     * d'origine. Une société qui a des ventes est archivée : elle reste
+     * disponible dans les rapports.
+     */
     public function destroy(Company $company): JsonResponse
     {
-        $company->delete();
+        $archived = DB::transaction(function () use ($company) {
+            $this->attribution->assign($company, []);
 
-        return response()->json(['message' => 'Société supprimée.']);
+            if ($company->hasActivity()) {
+                $company->forceFill(['archived_at' => $company->archived_at ?? now()])->save();
+
+                return true;
+            }
+            $company->delete();
+
+            return false;
+        });
+
+        return response()->json([
+            'archived' => $archived,
+            'message'  => $archived ? 'Société archivée : ses ventes restent dans les rapports.' : 'Société supprimée.',
+        ]);
+    }
+
+    /** POST /api/companies/{company}/restore */
+    public function restore(Company $company): JsonResponse
+    {
+        $company->forceFill(['archived_at' => null])->save();
+
+        return response()->json($this->format($company));
+    }
+
+    /**
+     * Sociétés proposées par le sélecteur du dashboard, selon les droits.
+     * GET /api/company-options
+     */
+    public function options(Request $request): JsonResponse
+    {
+        $allowed = $request->user()->allowedCompanyIds();
+
+        return response()->json([
+            'restricted' => $allowed !== null,
+            'companies'  => Company::when($allowed !== null, fn ($q) => $q->whereIn('id', $allowed))
+                ->orderByRaw('archived_at IS NOT NULL')
+                ->orderBy('name')
+                ->get(['id', 'name', 'archived_at'])
+                ->map(fn (Company $c) => ['id' => $c->id, 'name' => $c->name, 'archived' => $c->archived_at !== null]),
+        ]);
     }
 
     /**
@@ -155,6 +211,8 @@ class CompanyController extends Controller
             'ticket_logo_reset' => 'nullable|boolean',
             'restaurants'       => 'nullable|array|max:1000',
             'restaurants.*'     => 'string|distinct|max:100',
+            'corrections'       => 'nullable|array|max:1000',
+            'corrections.*'     => 'string|max:100',
         ], self::MESSAGES);
 
         $company->name = trim($data['name']);
@@ -175,15 +233,8 @@ class CompanyController extends Controller
 
         DB::transaction(function () use ($company, $data) {
             $company->save();
-
-            $restaurants = $data['restaurants'] ?? [];
-            $company->restaurants()->whereNotIn('restaurant_id', $restaurants)->delete();
             // Un point de vente coché ici quitte la société où il était.
-            CompanyRestaurant::upsert(
-                array_map(fn ($id) => ['restaurant_id' => $id, 'company_id' => $company->id], $restaurants),
-                ['restaurant_id'],
-                ['company_id']
-            );
+            $this->attribution->assign($company, $data['restaurants'] ?? [], $data['corrections'] ?? []);
         });
 
         return response()->json($this->format($company->fresh()), $status);
@@ -199,6 +250,8 @@ class CompanyController extends Controller
             'logo'               => $company->logo,
             'ticket_logo'        => $company->ticket_logo,
             'ticket_logo_custom' => $company->ticket_logo_custom,
+            'archived'           => $company->archived_at !== null,
+            'has_activity'       => $company->hasActivity(),
             'restaurants'        => $company->restaurants()->pluck('restaurant_id')->sort(SORT_NATURAL)->values(),
         ];
     }

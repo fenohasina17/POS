@@ -27,7 +27,7 @@ class ProductReportController extends Controller
         // Filtrer par région → liste de terminal_ids
         $terminalIds = null;
         if ($region) {
-            $terminalIds = Terminal::where('region', $region)->pluck('terminal_id');
+            $terminalIds = Terminal::withoutGlobalScope('company')->where('region', $region)->pluck('terminal_id');
         }
         if ($terminalId) {
             $terminalIds = collect([$terminalId]);

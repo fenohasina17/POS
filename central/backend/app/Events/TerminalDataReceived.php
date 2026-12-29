@@ -2,8 +2,9 @@
 
 namespace App\Events;
 
-use Illuminate\Broadcasting\Channel;
+use App\Models\CompanyRestaurant;
 use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
@@ -21,10 +22,12 @@ class TerminalDataReceived implements ShouldBroadcastNow
 
     public function broadcastOn(): array
     {
-        return [
-            new Channel('central-dashboard'),
-            new Channel("restaurant.{$this->restaurantId}"),
-        ];
+        $companyId = CompanyRestaurant::whereKey($this->restaurantId)->value('company_id');
+
+        return array_values(array_filter([
+            new PrivateChannel('central-dashboard'),
+            $companyId ? new PrivateChannel("company.{$companyId}") : null,
+        ]));
     }
 
     public function broadcastAs(): string
