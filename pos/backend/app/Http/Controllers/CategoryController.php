@@ -79,6 +79,8 @@ class CategoryController extends Controller
                         $q->whereHas('pricings', function ($pq) use ($targetPosId) {
                             $pq->where('point_of_sale_id', $targetPosId);
                         });
+                        // Retiré de la vente : le tarif reste, pas le rattachement.
+                        $q->whereHas('pointsOfSale', fn ($pq) => $pq->where('point_of_sales.id', $targetPosId));
                     }
                     if ($withPricing && $targetPosId) {
                         $q->with(['pricings' => function ($pq) use ($targetPosId) {
@@ -91,6 +93,7 @@ class CategoryController extends Controller
                 $query->with([
                     'products' => function ($q) use ($targetPosId) {
                         $q->whereHas('pricings', fn($pq) => $pq->where('point_of_sale_id', $targetPosId))
+                          ->whereHas('pointsOfSale', fn ($pq) => $pq->where('point_of_sales.id', $targetPosId))
                           ->with(['pricings' => fn($pq) => $pq->where('point_of_sale_id', $targetPosId)]);
                     }
                 ]);

@@ -27,11 +27,11 @@ class CatalogSyncService
      * Récupère le catalogue depuis le Central et le reflète localement.
      * Ne touche jamais "status" — statut de disponibilité propre à ce point
      * de vente, jamais écrasé par une synchronisation venant du Central.
-     * Retourne les références créées/modifiées pour piloter la notification.
+     * Retourne les références créées/modifiées/retirées pour piloter la notification.
      */
     public function pull(): array
     {
-        $result = ['created' => [], 'updated' => []];
+        $result = ['created' => [], 'updated' => [], 'removed' => []];
 
         if (empty($this->centralUrl)) {
             return $result;
@@ -47,7 +47,7 @@ class CatalogSyncService
             $response = Http::withToken($this->apiKey)
                 ->timeout(30)
                 ->retry(3, 1000, throw: false)
-                ->get("{$this->centralUrl}/api/catalog");
+                ->get("{$this->centralUrl}/api/catalog", ['restaurant_id' => $this->restaurantId]);
         } catch (\Throwable $e) {
             // retry(..., throw: false) ne couvre que les réponses HTTP en échec —
             // une panne réseau (DNS, connexion refusée) lève quand même une
@@ -113,7 +113,7 @@ class CatalogSyncService
 
             // Rattachement pivot obligatoire — sans ça le produit reste invisible
             // pour le gérant/caissier, qui filtrent strictement par ce pivot.
-            $pos->products()->syncWithoutDetaching([$product->id]);
+            $attached = $pos->products()->syncWithoutDetaching([$product->id])['attached'];
 
             $this->applyCentralPrice($existingPricing, $product, $pos, $category, $row['price']);
 
@@ -122,16 +122,43 @@ class CatalogSyncService
                 $this->syncImage($product, $row['image_hash']);
             }
 
-            if ($isNew) {
+            // Un produit remis en vente est annoncé comme un nouveau.
+            if ($isNew || $attached) {
                 $result['created'][] = $row['ref'];
             } elseif ($isChanged) {
                 $result['updated'][] = $row['ref'];
             }
         }
 
+        $result['removed'] = $this->withdraw($pos, $response->json('removed'), array_column($response->json('products', []), 'ref'));
+
         $this->removeObsoleteCategories($response->json('categories'));
 
         return $result;
+    }
+
+    /**
+     * Produits que la société ne vend plus ici : détachés du point de vente,
+     * jamais supprimés — les anciennes ventes et les commandes ouvertes y font
+     * référence. Le tarif reste en base : un prix fixé par le gérant est
+     * retrouvé si le produit revient.
+     *
+     * Seules les références nommées par le Central sont concernées : une
+     * réponse incomplète, ou un Central plus ancien, ne retire rien.
+     */
+    private function withdraw(PointOfSale $pos, $refs, array $soldRefs): array
+    {
+        if (!is_array($refs)) {
+            return [];
+        }
+
+        $products = $pos->products()->whereIn('ref', array_diff($refs, $soldRefs))->pluck('ref', 'products.id');
+        if ($products->isNotEmpty()) {
+            $pos->products()->detach($products->keys()->all());
+            Log::info('CatalogSyncService: produits retirés de la vente', ['refs' => $products->values()->all()]);
+        }
+
+        return $products->values()->all();
     }
 
     /**
@@ -278,6 +305,8 @@ class CatalogSyncService
 
         $prices = Pricing::where('point_of_sale_id', $pos->id)
             ->join('products', 'products.id', '=', 'pricing.product_id')
+            // Un produit retiré de la vente garde son tarif, sans être annoncé.
+            ->whereIn('pricing.product_id', $pos->products()->select('products.id'))
             ->get(['products.ref', 'pricing.price', 'pricing.is_local_override'])
             ->map(fn ($p) => [
                 'ref'               => $p->ref,

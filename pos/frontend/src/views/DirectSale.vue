@@ -83,7 +83,7 @@
               Tous
             </button>
             <button
-              v-for="category in categories"
+              v-for="category in categories.filter((c) => c.products?.length)"
               :key="category.id"
               type="button"
               class="rounded-lg px-2 py-2 text-[9px] font-black uppercase tracking-wider transition-all active:scale-95 shadow-sm border truncate"
@@ -275,6 +275,7 @@ import { useRoute, useRouter } from 'vue-router'
 import apiClient from '@/services/apiClient'
 import { API_BASE_URL, API_URL } from '@/utils/api'
 import { dataCacheService } from '@/services/dataCacheService'
+import { onProductsWithdrawn } from '@/composables/useCatalogNotifications'
 import { storage } from '@/utils/storage'
 import { library } from '@fortawesome/fontawesome-svg-core'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
@@ -582,6 +583,8 @@ const checkActiveSessionAndRedirect = async () => {
 }
 
 // ========== INITIALISATION ==========
+onProductsWithdrawn(() => loadData(true))
+
 onMounted(async () => {
   console.log('DirectSale - Route:', route.name, 'IsAdmin:', isAdmin.value)
 

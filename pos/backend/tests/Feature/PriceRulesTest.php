@@ -92,7 +92,7 @@ class PriceRulesTest extends TestCase
     private function fakeCatalog(array $products): void
     {
         Http::fake([
-            'central.test/api/catalog' => Http::response(['categories' => [], 'products' => $products]),
+            'central.test/api/catalog?*' => Http::response(['categories' => [], 'products' => $products]),
             'central.test/*'           => Http::response(['received' => 0]),
         ]);
     }

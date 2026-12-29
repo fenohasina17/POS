@@ -46,7 +46,7 @@ class CatalogSyncCategoriesTest extends TestCase
     private function pull(array $categories, array $products): void
     {
         Http::fake([
-            'central.test/api/catalog' => Http::response(['categories' => $categories, 'products' => $products]),
+            'central.test/api/catalog?*' => Http::response(['categories' => $categories, 'products' => $products]),
         ]);
         app(CatalogSyncService::class)->pull();
     }
