@@ -114,8 +114,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { dataCacheService } from '@/services/dataCacheService'
 import { storage } from '@/utils/storage'
-import axios from 'axios'
-import { API_BASE_URL } from '@/utils/api'
+import apiClient from '@/services/apiClient'
 
 const props = defineProps({
   sale: { type: Object, required: true }
@@ -169,7 +168,7 @@ const loadCategoriesAndProducts = async () => {
         ...product,
         category_id: category.id,
         category_name: category.name,
-        price: product.pricing?.[0]?.price ?? null
+        price: product.pricings?.[0]?.price ?? null
       }))
     )
     products.value = allProducts
@@ -224,18 +223,16 @@ const saveChanges = async () => {
       }))
     }
 
-    const { data } = await axios.put(
-      `${API_BASE_URL}/sales/${props.sale.id}/order-lines`,
-      payload,
-      { headers: { Authorization: `Bearer ${storage.getAuth()?.token}` } }
-    )
+    const { data } = await apiClient.put(`/sales/${props.sale.id}/order-lines`, payload)
 
     emit('save', data.sale || data)
     alert('✅ Modifications enregistrées avec succès')
     close()
   } catch (error) {
     console.error(error)
-    alert('❌ Erreur lors de la sauvegarde')
+    // Refus expliqué par le serveur ; le détail d'une panne reste dans la console.
+    const refusal = error.response?.status === 422 ? error.response.data : null
+    alert(`❌ ${refusal?.message || refusal?.error || 'Erreur lors de la sauvegarde'}`)
   }
 }
 
