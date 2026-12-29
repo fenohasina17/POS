@@ -18,7 +18,14 @@ use Illuminate\Support\Carbon;
 
 class SyncController extends Controller
 {
-    private const DELETED_LINES = 'deleted_order_lines';
+    // Suppressions signalées par les caisses → modèle + ce qui désigne l'enregistrement
+    private const DELETIONS = [
+        'deleted_sales'                  => ['model' => RemoteSale::class,                'keys' => ['id' => 'remote_id']],
+        'deleted_cash_register_sessions' => ['model' => RemoteCashRegisterSession::class, 'keys' => ['id' => 'remote_id']],
+        'deleted_cash_transactions'      => ['model' => RemoteCashTransaction::class,     'keys' => ['id' => 'remote_id', 'session_id' => 'session_id_remote']],
+        'deleted_order_lines'            => ['model' => RemoteOrderLine::class,           'keys' => ['id' => 'remote_id', 'sale_id' => 'sale_id_remote']],
+        'deleted_sale_payments'          => ['model' => RemoteSalePayment::class,         'keys' => ['id' => 'remote_id', 'sale_id' => 'sale_id_remote']],
+    ];
 
     // Map resource name → modèle + colonnes à extraire
     private const RESOURCE_MAP = [
@@ -111,7 +118,7 @@ class SyncController extends Controller
         $validated = $request->validate([
             'terminal_id'   => 'required|string|max:100',
             'restaurant_id' => 'required|string|max:100',
-            'resource'      => 'required|string|in:' . implode(',', [...array_keys(self::RESOURCE_MAP), self::DELETED_LINES]),
+            'resource'      => 'required|string|in:' . implode(',', array_keys(self::RESOURCE_MAP + self::DELETIONS)),
             'records'       => 'required|array|min:1|max:500',
             'sent_at'       => 'required|string',
         ]);
@@ -121,8 +128,8 @@ class SyncController extends Controller
         $resource     = $validated['resource'];
         $records      = $validated['records'];
 
-        if ($resource === self::DELETED_LINES) {
-            return $this->receiveDeletedLines($request, $terminalId, $restaurantId);
+        if (isset(self::DELETIONS[$resource])) {
+            return $this->receiveDeletions($request, $terminalId, $restaurantId, $resource);
         }
 
         $config  = self::RESOURCE_MAP[$resource];
@@ -133,7 +140,7 @@ class SyncController extends Controller
         $skipped  = 0;
 
         DB::transaction(function () use (
-            $model, $fields, $records, $terminalId, $restaurantId, &$inserted, &$skipped
+            $model, $fields, $resource, $records, $terminalId, $restaurantId, &$inserted, &$skipped
         ) {
             $this->attribution->lock($restaurantId);
 
@@ -158,10 +165,12 @@ class SyncController extends Controller
                 // annulation de vente, total_sales recalculé...). Avec
                 // insertOrIgnore, seule la 1re version arrivait — une session
                 // clôturée restait « en cours » ici pour toujours.
+                $date = $resource === 'cash_register_sessions' ? 'remote_opened_at' : 'remote_created_at';
                 $affected = $model::upsert(
                     [$row],
                     ['terminal_id', 'remote_id'],
                     array_values(array_diff(array_keys($row), ['terminal_id', 'remote_id']))
+                        + (isset($row[$date]) ? $this->keepDeletedUnlessReused((new $model)->getTable(), $date) : [])
                 );
                 $affected ? $inserted++ : $skipped++;
             }
@@ -173,23 +182,48 @@ class SyncController extends Controller
     }
 
     /**
-     * Lignes supprimées sur la caisse : retirées des rapports, gardées en base.
-     * Ne touche que les lignes nommées, de cette caisse et de cette vente ; un
-     * renvoi ne change rien.
+     * Enregistrements supprimés sur la caisse : retirés des rapports, gardés en
+     * base. Ne touche que ceux nommés, de cette caisse ; un renvoi ne change rien.
      */
-    private function receiveDeletedLines(Request $request, string $terminalId, string $restaurantId): JsonResponse
+    private function receiveDeletions(Request $request, string $terminalId, string $restaurantId, string $resource): JsonResponse
     {
-        $records = $request->validate([
-            'records.*.id'      => 'required|integer',
-            'records.*.sale_id' => 'required|integer',
-        ])['records'];
+        ['model' => $model, 'keys' => $keys] = self::DELETIONS[$resource];
+        $records = $request->validate(
+            array_fill_keys(array_map(fn ($key) => "records.*.{$key}", array_keys($keys)), 'required|integer')
+        )['records'];
 
-        $deleted = DB::transaction(fn () => array_sum(array_map(fn ($record) => RemoteOrderLine::where('terminal_id', $terminalId)
-            ->where('remote_id', $record['id'])
-            ->where('sale_id_remote', $record['sale_id'])
-            ->delete(), $records)));
+        $deleted = DB::transaction(function () use ($model, $keys, $records, $terminalId) {
+            $deleted = 0;
+            foreach ($records as $record) {
+                $query = $model::where('terminal_id', $terminalId);
+                foreach ($keys as $sourceKey => $column) {
+                    $query->where($column, $record[$sourceKey]);
+                }
+                $deleted += $query->delete();
 
-        return $this->received($terminalId, $restaurantId, self::DELETED_LINES, $deleted, count($records) - $deleted);
+                if ($model === RemoteSale::class) {
+                    foreach ([RemoteOrderLine::class, RemoteSalePayment::class] as $child) {
+                        $child::where('terminal_id', $terminalId)->where('sale_id_remote', $record['id'])->delete();
+                    }
+                }
+            }
+
+            return $deleted;
+        });
+
+        return $this->received($terminalId, $restaurantId, $resource, $deleted, count($records) - $deleted);
+    }
+
+    /**
+     * Un envoi en retard ne fait pas revenir ce qui est supprimé. Mais une caisse
+     * réinstallée reprend ses numéros à 1 : une autre date de création désigne un
+     * autre enregistrement, qui doit être compté.
+     */
+    private function keepDeletedUnlessReused(string $table, string $date): array
+    {
+        return ['deleted_at' => DB::raw(
+            "CASE WHEN {$table}.{$date} IS DISTINCT FROM excluded.{$date} THEN NULL ELSE {$table}.deleted_at END"
+        )];
     }
 
     private function received(string $terminalId, string $restaurantId, string $resource, int $inserted, int $skipped): JsonResponse

@@ -4,10 +4,12 @@ namespace App\Models;
 
 use App\Models\Concerns\LimitedToCompany;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class RemoteSale extends Model
 {
     use LimitedToCompany;
+    use SoftDeletes; // vente supprimée sur la caisse
 
     public $timestamps = false;
 

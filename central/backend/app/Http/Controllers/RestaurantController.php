@@ -47,7 +47,7 @@ class RestaurantController extends Controller
                 ->limit(3)
                 ->get();
 
-            $topProducts = RemoteOrderLine::where('restaurant_id', $restaurantId)
+            $topProducts = RemoteOrderLine::ofCompletedSales()->where('restaurant_id', $restaurantId)
                 ->whereNotNull('product_name')
                 ->when($dateFrom, fn($q) => $q->whereDate('remote_created_at', '>=', $dateFrom))
                 ->when($dateTo,   fn($q) => $q->whereDate('remote_created_at', '<=', $dateTo))
