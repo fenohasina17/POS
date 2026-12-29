@@ -9,7 +9,12 @@ Suite de la PR #105 (nom, logo et couleurs par société), à fusionner avant ce
 - **Accès** : l'admin voit tout. Un lecteur peut être limité à certaines sociétés. Les comptes actuels gardent leur accès complet.
 - **Historique** : une vente reste à la société du moment où elle a été faite.
 
-## Partie 1 — Ventes et accès (Central seulement)
+## Partie 1 — Ventes et accès (Central seulement) — réalisée
+
+Ajouts décidés pendant la réalisation :
+- Lignes et paiements suivent la date de leur vente, mouvements et écarts de caisse celle de leur session.
+- Un rattachement fait par erreur se corrige depuis l'écran « Sociétés » : les ventes de la dernière période suivent.
+- Le sélecteur de société est unique, en haut de l'écran, et vaut pour toutes les pages.
 
 ### Rattacher chaque vente à sa société
 - Garder l'historique daté des rattachements : point de vente, société, début, fin. L'écran « Sociétés » continue de fonctionner comme avant.
