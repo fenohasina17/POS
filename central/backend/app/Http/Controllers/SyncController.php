@@ -18,6 +18,8 @@ use Illuminate\Support\Carbon;
 
 class SyncController extends Controller
 {
+    private const DELETED_LINES = 'deleted_order_lines';
+
     // Map resource name → modèle + colonnes à extraire
     private const RESOURCE_MAP = [
         'sales' => [
@@ -109,7 +111,7 @@ class SyncController extends Controller
         $validated = $request->validate([
             'terminal_id'   => 'required|string|max:100',
             'restaurant_id' => 'required|string|max:100',
-            'resource'      => 'required|string|in:' . implode(',', array_keys(self::RESOURCE_MAP)),
+            'resource'      => 'required|string|in:' . implode(',', [...array_keys(self::RESOURCE_MAP), self::DELETED_LINES]),
             'records'       => 'required|array|min:1|max:500',
             'sent_at'       => 'required|string',
         ]);
@@ -118,6 +120,10 @@ class SyncController extends Controller
         $restaurantId = $validated['restaurant_id'];
         $resource     = $validated['resource'];
         $records      = $validated['records'];
+
+        if ($resource === self::DELETED_LINES) {
+            return $this->receiveDeletedLines($request, $terminalId, $restaurantId);
+        }
 
         $config  = self::RESOURCE_MAP[$resource];
         $model   = $config['model'];
@@ -163,6 +169,31 @@ class SyncController extends Controller
             $this->attribution->stampReceived((new $model)->getTable(), $terminalId, array_column($records, 'id'));
         });
 
+        return $this->received($terminalId, $restaurantId, $resource, $inserted, $skipped);
+    }
+
+    /**
+     * Lignes supprimées sur la caisse : retirées des rapports, gardées en base.
+     * Ne touche que les lignes nommées, de cette caisse et de cette vente ; un
+     * renvoi ne change rien.
+     */
+    private function receiveDeletedLines(Request $request, string $terminalId, string $restaurantId): JsonResponse
+    {
+        $records = $request->validate([
+            'records.*.id'      => 'required|integer',
+            'records.*.sale_id' => 'required|integer',
+        ])['records'];
+
+        $deleted = DB::transaction(fn () => array_sum(array_map(fn ($record) => RemoteOrderLine::where('terminal_id', $terminalId)
+            ->where('remote_id', $record['id'])
+            ->where('sale_id_remote', $record['sale_id'])
+            ->delete(), $records)));
+
+        return $this->received($terminalId, $restaurantId, self::DELETED_LINES, $deleted, count($records) - $deleted);
+    }
+
+    private function received(string $terminalId, string $restaurantId, string $resource, int $inserted, int $skipped): JsonResponse
+    {
         // Mise à jour du statut du terminal
         Terminal::updateOrCreate(
             ['terminal_id' => $terminalId],
