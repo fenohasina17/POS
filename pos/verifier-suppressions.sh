@@ -3,7 +3,7 @@
 # envoi, sans que le Central en ait été prévenu (suppressions faites avant la
 # mise à jour). Les ventes « completed » y restent dans le chiffre d'affaires.
 #
-#   sudo bash /opt/pos/verifier-suppressions.sh
+#   sudo bash /opt/pos/pos/verifier-suppressions.sh
 set -euo pipefail
 
 cd "${POS_DIR:-$(cd "$(dirname "$0")" && pwd)}"
