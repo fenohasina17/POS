@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Sale;
 use App\Models\CashRegisterSession;
 use App\Models\CashTransaction;
+use App\Models\DeletedOrderLine;
 use App\Models\OrderLine;
 use App\Models\SalePayment;
 use App\Models\SyncLog;
@@ -55,6 +56,9 @@ class SyncService
             $totalSent += $this->syncModel(CashRegisterSession::query(), 'cash_register_sessions');
             $totalSent += $this->syncModel(CashTransaction::query(), 'cash_transactions');
             $totalSent += $this->syncOrderLines();
+            // Après les lignes. Un Central plus ancien refuse cette ressource :
+            // elle reste en attente jusqu'à sa mise à jour.
+            $totalSent += $this->syncModel(DeletedOrderLine::query(), 'deleted_order_lines');
             $totalSent += $this->syncModel(SalePayment::query(), 'sale_payments');
 
             $log->update([
@@ -289,6 +293,7 @@ class SyncService
             + $this->pending(CashRegisterSession::query())->count()
             + $this->pending(CashTransaction::query())->count()
             + $this->pending(OrderLine::query())->count()
+            + $this->pending(DeletedOrderLine::query())->count()
             + $this->pending(SalePayment::query())->count();
     }
 }

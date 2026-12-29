@@ -18,6 +18,16 @@ class OrderLine extends Model
         'service_type', // sur_place | a_emporter (Sale::SERVICE_TYPES)
     ];
 
+    /**
+     * Le Central doit retirer cette ligne de ses rapports. Supprimer donc les
+     * lignes une à une (each->delete()) : une suppression groupée, ou en
+     * cascade par la base, ne passe pas ici.
+     */
+    protected static function booted(): void
+    {
+        static::deleted(fn (OrderLine $line) => DeletedOrderLine::create(['id' => $line->id, 'sale_id' => $line->sale_id]));
+    }
+
     // Relation avec le modèle Sale
     public function sale()
     {
