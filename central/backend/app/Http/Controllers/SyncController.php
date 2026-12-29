@@ -9,6 +9,7 @@ use App\Models\RemoteCashTransaction;
 use App\Models\RemoteOrderLine;
 use App\Models\RemoteSalePayment;
 use App\Events\TerminalDataReceived;
+use App\Services\CompanyAttributionService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -95,6 +96,10 @@ class SyncController extends Controller
         ],
     ];
 
+    public function __construct(private CompanyAttributionService $attribution)
+    {
+    }
+
     /**
      * Reçoit un batch de données depuis un terminal POS.
      * POST /api/sync/receive
@@ -124,6 +129,8 @@ class SyncController extends Controller
         DB::transaction(function () use (
             $model, $fields, $records, $terminalId, $restaurantId, &$inserted, &$skipped
         ) {
+            $this->attribution->lock($restaurantId);
+
             foreach ($records as $record) {
                 $row = [
                     'terminal_id'   => $terminalId,
@@ -152,6 +159,8 @@ class SyncController extends Controller
                 );
                 $affected ? $inserted++ : $skipped++;
             }
+
+            $this->attribution->stampReceived((new $model)->getTable(), $terminalId, array_column($records, 'id'));
         });
 
         // Mise à jour du statut du terminal
@@ -217,6 +226,8 @@ class SyncController extends Controller
             // Traitement par chunks de 500 pour éviter les timeouts mémoire
             foreach (array_chunk($records, 500) as $chunk) {
                 DB::transaction(function () use ($model, $fields, $chunk, $terminalId, $restaurantId, &$totalInserted, &$totalSkipped) {
+                    $this->attribution->lock($restaurantId);
+
                     foreach ($chunk as $record) {
                         $row = [
                             'terminal_id'   => $terminalId,
@@ -228,6 +239,8 @@ class SyncController extends Controller
                         }
                         $model::insertOrIgnore([$row]) ? $totalInserted++ : $totalSkipped++;
                     }
+
+                    $this->attribution->stampReceived((new $model)->getTable(), $terminalId, array_column($chunk, 'id'));
                 });
             }
         }

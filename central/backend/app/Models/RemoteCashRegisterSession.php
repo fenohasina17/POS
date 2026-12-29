@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LimitedToCompany;
 use Illuminate\Database\Eloquent\Model;
 
 class RemoteCashRegisterSession extends Model
 {
+    use LimitedToCompany;
+
     public $timestamps = false;
 
     protected $fillable = [

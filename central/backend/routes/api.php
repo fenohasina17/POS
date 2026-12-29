@@ -14,6 +14,7 @@ use App\Http\Controllers\SellerReportController;
 use App\Http\Controllers\SalesController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\RequireAdmin;
+use App\Http\Middleware\ScopeToCompany;
 use App\Http\Controllers\SessionsController;
 use App\Http\Controllers\SyncController;
 use App\Http\Controllers\TerminalController;
@@ -68,13 +69,13 @@ Route::middleware(ValidateCentralApiKey::class)->group(function () {
 
 // ── Endpoints pour le dashboard siège ────────────────────────────────────────
 // Authentifiés par token Sanctum (utilisateurs du siège)
-Route::middleware('auth:sanctum')->group(function () {
+// Consultation : limitée aux sociétés autorisées pour l'utilisateur. Toute
+// route de lecture des ventes doit rester dans ce groupe.
+Route::middleware(['auth:sanctum', ScopeToCompany::class])->group(function () {
+    Route::get('/company-options',      [CompanyController::class, 'options']);
     Route::get('/dashboard',            [DashboardController::class, 'index']);
     Route::get('/terminals',                          [TerminalController::class, 'index']);
-    Route::post('/terminals',                         [TerminalController::class, 'store']);
     Route::get('/terminals/{terminal}',               [TerminalController::class, 'show']);
-    Route::post('/terminals/{terminal}/rotate-key',   [TerminalController::class, 'rotateKey']);
-    Route::delete('/terminals/{terminal}',            [TerminalController::class, 'destroy']);
 
     Route::get('/alerts',                  [AlertController::class, 'index']);
     Route::get('/alerts/counts',           [AlertController::class, 'counts']);
@@ -91,33 +92,38 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/restaurants',          [RestaurantController::class,   'index']);
     Route::get('/sellers/report',       [SellerReportController::class, 'index']);
     Route::get('/pos-prices',           [PosPriceController::class,     'index']);
+});
 
-    // Gestion utilisateurs + catalogue produits — admin uniquement
-    Route::middleware(RequireAdmin::class)->group(function () {
-        Route::get('/users',            [UserController::class, 'index']);
-        Route::post('/users',           [UserController::class, 'store']);
-        Route::put('/users/{user}',     [UserController::class, 'update']);
-        Route::delete('/users/{user}',  [UserController::class, 'destroy']);
+// Gestion utilisateurs, terminaux, sociétés et catalogue — admin uniquement
+Route::middleware(['auth:sanctum', RequireAdmin::class])->group(function () {
+    Route::post('/terminals',                       [TerminalController::class, 'store']);
+    Route::post('/terminals/{terminal}/rotate-key', [TerminalController::class, 'rotateKey']);
+    Route::delete('/terminals/{terminal}',          [TerminalController::class, 'destroy']);
 
-        Route::get('/categories',           [CategoryController::class, 'index']);
-        Route::post('/categories',          [CategoryController::class, 'store']);
-        Route::put('/categories/{category}',[CategoryController::class, 'update']);
-        Route::delete('/categories/{category}',[CategoryController::class, 'destroy']);
+    Route::get('/users',            [UserController::class, 'index']);
+    Route::post('/users',           [UserController::class, 'store']);
+    Route::put('/users/{user}',     [UserController::class, 'update']);
+    Route::delete('/users/{user}',  [UserController::class, 'destroy']);
 
-        // Sociétés (marques) : identité visuelle des caisses
-        Route::get('/companies',              [CompanyController::class, 'index']);
-        Route::post('/companies',             [CompanyController::class, 'store']);
-        Route::post('/companies/preview',     [CompanyController::class, 'preview']);
-        Route::put('/companies/{company}',    [CompanyController::class, 'update']);
-        Route::delete('/companies/{company}', [CompanyController::class, 'destroy']);
+    Route::get('/categories',           [CategoryController::class, 'index']);
+    Route::post('/categories',          [CategoryController::class, 'store']);
+    Route::put('/categories/{category}',[CategoryController::class, 'update']);
+    Route::delete('/categories/{category}',[CategoryController::class, 'destroy']);
 
-        Route::get('/catalog-products',           [ProductController::class, 'index']);
-        Route::post('/catalog-products',          [ProductController::class, 'store']);
-        Route::put('/catalog-products/{product}', [ProductController::class, 'update']);
-        Route::delete('/catalog-products/{product}',[ProductController::class, 'destroy']);
-        Route::post('/catalog-products/import',   [ProductController::class, 'import']);
-        Route::get('/catalog-products/{product}/image',    [ProductController::class, 'showImage']);
-        Route::post('/catalog-products/{product}/image',   [ProductController::class, 'uploadImage']);
-        Route::delete('/catalog-products/{product}/image', [ProductController::class, 'deleteImage']);
-    });
+    // Sociétés (marques) : identité visuelle des caisses
+    Route::get('/companies',              [CompanyController::class, 'index']);
+    Route::post('/companies',             [CompanyController::class, 'store']);
+    Route::post('/companies/preview',     [CompanyController::class, 'preview']);
+    Route::put('/companies/{company}',    [CompanyController::class, 'update']);
+    Route::delete('/companies/{company}', [CompanyController::class, 'destroy']);
+    Route::post('/companies/{company}/restore', [CompanyController::class, 'restore']);
+
+    Route::get('/catalog-products',           [ProductController::class, 'index']);
+    Route::post('/catalog-products',          [ProductController::class, 'store']);
+    Route::put('/catalog-products/{product}', [ProductController::class, 'update']);
+    Route::delete('/catalog-products/{product}',[ProductController::class, 'destroy']);
+    Route::post('/catalog-products/import',   [ProductController::class, 'import']);
+    Route::get('/catalog-products/{product}/image',    [ProductController::class, 'showImage']);
+    Route::post('/catalog-products/{product}/image',   [ProductController::class, 'uploadImage']);
+    Route::delete('/catalog-products/{product}/image', [ProductController::class, 'deleteImage']);
 });

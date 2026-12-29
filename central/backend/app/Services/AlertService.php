@@ -106,6 +106,7 @@ class AlertService
                     ],
                     [
                         'restaurant_id' => $session->restaurant_id,
+                        'company_id'    => $session->company_id,
                         'severity'      => $severity,
                         'message'       => "Écart de caisse de {$amount} Ar sur {$session->terminal_id}.",
                         'context'       => [

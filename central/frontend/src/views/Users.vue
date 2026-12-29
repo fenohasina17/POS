@@ -42,6 +42,9 @@
                     class="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wide">
                 {{ u.role === 'admin' ? 'Administrateur' : 'Lecteur' }}
               </span>
+              <p v-if="u.role !== 'admin' && u.company_restricted" class="mt-1 text-xs" :class="u.company_ids.length ? 'text-slate-500' : 'text-amber-600'">
+                {{ companyNames(u) || 'Aucune société : ne voit rien' }}
+              </p>
             </td>
             <td class="px-5 py-3 text-slate-400 text-xs">{{ fmtDate(u.created_at) }}</td>
             <td class="px-5 py-3 text-right">
@@ -97,6 +100,24 @@
               <option value="admin">Administrateur — accès complet</option>
             </select>
           </div>
+          <fieldset v-if="form.role === 'viewer' && (company.options.length || form.company_restricted)">
+            <legend class="mb-1 text-xs font-semibold text-slate-600">Sociétés visibles</legend>
+            <div class="space-y-1 text-sm text-slate-700">
+              <label class="flex cursor-pointer items-center gap-2">
+                <input v-model="form.company_restricted" type="radio" :value="false" class="accent-indigo-600" /> Toutes
+              </label>
+              <label class="flex cursor-pointer items-center gap-2">
+                <input v-model="form.company_restricted" type="radio" :value="true" class="accent-indigo-600" /> Seulement :
+              </label>
+            </div>
+            <div v-if="form.company_restricted" class="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
+              <label v-for="c in company.options" :key="c.id" class="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-50">
+                <input v-model="form.company_ids" type="checkbox" :value="c.id" class="h-4 w-4 accent-indigo-600" />
+                <span class="font-semibold text-slate-700">{{ c.name }}{{ c.archived ? ' (archivée)' : '' }}</span>
+              </label>
+              <p v-if="!form.company_ids.length" class="px-2 py-1 text-xs text-amber-600">Aucune société cochée : ce compte ne verra rien.</p>
+            </div>
+          </fieldset>
           <p v-if="error" class="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{{ error }}</p>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" @click="modal = false" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition">
@@ -134,8 +155,10 @@
 import { ref, onMounted } from 'vue'
 import api from '@/utils/api'
 import { useAuthStore } from '@/stores/auth'
+import { useCompanyStore } from '@/stores/company'
 
 const authStore = useAuthStore()
+const company   = useCompanyStore()
 
 const users       = ref([])
 const modal       = ref(false)
@@ -144,7 +167,10 @@ const saving      = ref(false)
 const error       = ref('')
 const deleteTarget = ref(null)
 
-const form = ref({ name: '', email: '', password: '', role: 'viewer' })
+const emptyForm = () => ({ name: '', email: '', password: '', role: 'viewer', company_restricted: false, company_ids: [] })
+const form = ref(emptyForm())
+
+const companyNames = (u) => company.options.filter(c => u.company_ids.includes(c.id)).map(c => c.name).join(', ')
 
 const initials = (name) => name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
 const fmtDate  = (d) => d ? new Date(d).toLocaleDateString('fr-FR') : '—'
@@ -156,14 +182,14 @@ async function load() {
 
 function openCreate() {
   editing.value = null
-  form.value = { name: '', email: '', password: '', role: 'viewer' }
+  form.value = emptyForm()
   error.value = ''
   modal.value = true
 }
 
 function openEdit(u) {
   editing.value = u
-  form.value = { name: u.name, email: u.email, password: '', role: u.role }
+  form.value = { name: u.name, email: u.email, password: '', role: u.role, company_restricted: u.company_restricted, company_ids: [...u.company_ids] }
   error.value = ''
   modal.value = true
 }

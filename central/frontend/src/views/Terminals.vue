@@ -101,10 +101,13 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useTerminalsStore } from '@/stores/terminals'
-import echo from '@/utils/echo'
+import { useCompanyStore } from '@/stores/company'
+import { onActivity } from '@/utils/echo'
 
 const store      = useTerminalsStore()
 const filterText = ref('')
+const company    = useCompanyStore()
+let stopListening
 
 const filteredTerminals = computed(() =>
   store.list.filter(t =>
@@ -126,9 +129,9 @@ function relativeTime(val) {
 
 onMounted(() => {
   store.fetchAll()
-  echo.channel('central-dashboard').listen('.heartbeat', p => store.updateFromHeartbeat(p))
+  stopListening = onActivity(company.channels, '.heartbeat', p => store.updateFromHeartbeat(p))
 })
 onUnmounted(() => {
-  echo.leaveChannel('central-dashboard')
+  stopListening()
 })
 </script>

@@ -6,6 +6,7 @@ use App\Models\Terminal;
 use App\Models\RemoteSale;
 use App\Models\RemoteOrderLine;
 use App\Models\RemoteCashRegisterSession;
+use App\Support\CompanyAccess;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -34,14 +35,17 @@ class DashboardController extends Controller
         $pendingTotal = $terminals->sum('pending_sync_count');
 
         // ── Ventes de base ───────────────────────────────────────────────────
+        // Tous les terminaux de la région, même passés depuis à une autre
+        // société : leurs anciennes ventes comptent encore (elles sont
+        // filtrées par leur propre société).
         $terminalIds = $region
-            ? Terminal::where('region', $region)->pluck('terminal_id')->toArray()
+            ? Terminal::withoutGlobalScope('company')->where('region', $region)->pluck('terminal_id')->toArray()
             : null;
 
         $base = RemoteSale::where('status', 'completed')
             ->when($restaurantId, fn($q) => $q->where('restaurant_id', $restaurantId))
             ->when($terminalId,   fn($q) => $q->where('terminal_id',   $terminalId))
-            ->when($terminalIds,  fn($q) => $q->whereIn('terminal_id', $terminalIds));
+            ->when($terminalIds !== null, fn($q) => $q->whereIn('terminal_id', $terminalIds));
 
         $revenueToday    = (clone $base)->whereBetween('remote_created_at', [$dateFrom, $dateTo])->sum('final_amount');
         $salesCountToday = (clone $base)->whereBetween('remote_created_at', [$dateFrom, $dateTo])->count();
@@ -58,23 +62,29 @@ class DashboardController extends Controller
             ->whereBetween('remote_created_at', [$dateFrom, $dateTo])
             ->when($restaurantId, fn($q) => $q->where('restaurant_id', $restaurantId))
             ->when($terminalId,   fn($q) => $q->where('terminal_id',   $terminalId))
-            ->when($terminalIds,  fn($q) => $q->whereIn('terminal_id', $terminalIds))
+            ->when($terminalIds !== null, fn($q) => $q->whereIn('terminal_id', $terminalIds))
             ->groupBy('restaurant_id')
             ->orderByDesc('revenue')
             ->limit(10)
             ->get();
 
         // ── CA par région ────────────────────────────────────────────────────
-        $byRegion = Terminal::select('terminals.region',
+        $access   = app(CompanyAccess::class);
+        $byRegion = Terminal::withoutGlobalScope('company')->select('terminals.region',
                 DB::raw('COUNT(DISTINCT terminals.terminal_id) as terminal_count'),
                 DB::raw('COALESCE(SUM(rs.final_amount),0) as revenue'),
                 DB::raw('COUNT(rs.id) as sales_count')
             )
-            ->leftJoin('remote_sales as rs', function ($join) use ($dateFrom, $dateTo) {
+            ->leftJoin('remote_sales as rs', function ($join) use ($dateFrom, $dateTo, $access) {
                 $join->on('rs.terminal_id', '=', 'terminals.terminal_id')
                      ->where('rs.status', 'completed')
                      ->whereBetween('rs.remote_created_at', [$dateFrom, $dateTo]);
+                $access->filterByCompany($join, 'rs.company_id');
             })
+            ->when($access->isLimited(), fn ($q) => $q->where(function ($q) use ($access) {
+                $q->whereNotNull('rs.id')
+                  ->orWhere(fn ($q) => $access->filterByRestaurant($q, 'terminals.restaurant_id'));
+            }))
             ->whereNotNull('terminals.region')
             ->groupBy('terminals.region')
             ->orderByDesc('revenue')
@@ -89,7 +99,7 @@ class DashboardController extends Controller
             ->whereBetween('remote_created_at', [$dateFrom, $dateTo])
             ->when($restaurantId, fn($q) => $q->where('restaurant_id', $restaurantId))
             ->when($terminalId,   fn($q) => $q->where('terminal_id',   $terminalId))
-            ->when($terminalIds,  fn($q) => $q->whereIn('terminal_id', $terminalIds))
+            ->when($terminalIds !== null, fn($q) => $q->whereIn('terminal_id', $terminalIds))
             ->groupBy('terminal_id')
             ->orderByDesc('revenue')
             ->limit(20)
@@ -122,7 +132,7 @@ class DashboardController extends Controller
             ->where('remote_created_at', '>=', now()->subDays($chartDays))
             ->when($restaurantId, fn($q) => $q->where('restaurant_id', $restaurantId))
             ->when($terminalId,   fn($q) => $q->where('terminal_id',   $terminalId))
-            ->when($terminalIds,  fn($q) => $q->whereIn('terminal_id', $terminalIds))
+            ->when($terminalIds !== null, fn($q) => $q->whereIn('terminal_id', $terminalIds))
             ->groupBy('date')
             ->orderBy('date')
             ->get();
@@ -137,7 +147,7 @@ class DashboardController extends Controller
             ->where('remote_created_at', '>=', now()->subMonths(12)->startOfMonth())
             ->when($restaurantId, fn($q) => $q->where('restaurant_id', $restaurantId))
             ->when($terminalId,   fn($q) => $q->where('terminal_id',   $terminalId))
-            ->when($terminalIds,  fn($q) => $q->whereIn('terminal_id', $terminalIds))
+            ->when($terminalIds !== null, fn($q) => $q->whereIn('terminal_id', $terminalIds))
             ->groupBy('month')
             ->orderBy('month')
             ->get();
@@ -153,7 +163,7 @@ class DashboardController extends Controller
             ->where('remote_created_at', '>=', now()->subDays(7)->startOfDay())
             ->when($restaurantId, fn($q) => $q->where('restaurant_id', $restaurantId))
             ->when($terminalId,   fn($q) => $q->where('terminal_id',   $terminalId))
-            ->when($terminalIds,  fn($q) => $q->whereIn('terminal_id', $terminalIds))
+            ->when($terminalIds !== null, fn($q) => $q->whereIn('terminal_id', $terminalIds))
             ->groupBy('day', 'hour')
             ->orderBy('day')
             ->orderBy('hour')
@@ -193,7 +203,7 @@ class DashboardController extends Controller
             ->whereNotNull('product_name')
             ->when($restaurantId, fn($q) => $q->where('restaurant_id', $restaurantId))
             ->when($terminalId,   fn($q) => $q->where('terminal_id',   $terminalId))
-            ->when($terminalIds,  fn($q) => $q->whereIn('terminal_id', $terminalIds))
+            ->when($terminalIds !== null, fn($q) => $q->whereIn('terminal_id', $terminalIds))
             ->where('remote_created_at', '>=', $dateFrom)
             ->where('remote_created_at', '<=', $dateTo)
             ->groupBy('product_name')

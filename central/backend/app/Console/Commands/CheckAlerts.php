@@ -91,6 +91,7 @@ class CheckAlerts extends Command
                         'actual'      => $session->actual_cash_amount,
                         'diff'        => $diff,
                     ],
+                    extra:         ['company_id' => $session->company_id],
                 );
             });
     }
@@ -142,6 +143,7 @@ class CheckAlerts extends Command
         string  $severity,
         string  $message,
         array   $context = [],
+        array   $extra = [],
     ): void {
         Alert::updateOrCreate(
             [
@@ -154,7 +156,7 @@ class CheckAlerts extends Command
                 'severity'      => $severity,
                 'message'       => $message,
                 'context'       => $context,
-            ]
+            ] + $extra
         );
     }
 }
