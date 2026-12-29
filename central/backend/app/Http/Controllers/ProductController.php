@@ -7,15 +7,32 @@ use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use App\Services\ProductImageService;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ProductController extends Controller
 {
+    private const RELATIONS = ['category:id,name', 'companies:id'];
+
+    // Absents de l'envoi = réglage des sociétés inchangé.
+    private const COMPANY_RULES = [
+        'all_companies'     => 'sometimes|required|boolean',
+        'companies'         => 'required_if_declined:all_companies|array|max:1000',
+        'companies.*.id'    => 'required|integer|distinct|exists:companies,id',
+        'companies.*.price' => 'nullable|numeric|min:0|max:99999999',
+    ];
+
+    private const MESSAGES = [
+        'companies.required_if_declined' => 'Choisissez au moins une société, ou « Toutes les sociétés ».',
+        'companies.*.price.*'            => 'Prix de société invalide.',
+    ];
+
     public function index(): JsonResponse
     {
         return response()->json(
-            Product::with('category:id,name')->orderBy('name')->get()
+            Product::with(self::RELATIONS)->orderBy('name')->get()->map(fn (Product $p) => $this->format($p))
         );
     }
 
@@ -27,11 +44,16 @@ class ProductController extends Controller
             'category_id' => 'required|exists:categories,id',
             'price'       => 'required|numeric|min:0',
             'size'        => 'nullable|string|max:50',
-        ]);
+        ] + self::COMPANY_RULES, self::MESSAGES);
 
-        $product = Product::create($data);
+        $product = DB::transaction(function () use ($data) {
+            $product = Product::create(Arr::except($data, 'companies'));
+            $this->saveCompanies($product, $data);
 
-        return response()->json($product->load('category:id,name'), 201);
+            return $product;
+        });
+
+        return response()->json($this->format($product->fresh()), 201);
     }
 
     public function update(Request $request, Product $product): JsonResponse
@@ -42,11 +64,14 @@ class ProductController extends Controller
             'category_id' => 'sometimes|required|exists:categories,id',
             'price'       => 'sometimes|required|numeric|min:0',
             'size'        => 'nullable|string|max:50',
-        ]);
+        ] + self::COMPANY_RULES, self::MESSAGES);
 
-        $product->update($data);
+        DB::transaction(function () use ($product, $data) {
+            $product->update(Arr::except($data, 'companies'));
+            $this->saveCompanies($product, $data);
+        });
 
-        return response()->json($product->load('category:id,name'));
+        return response()->json($this->format($product->fresh()));
     }
 
     public function destroy(Product $product): JsonResponse
@@ -128,7 +153,7 @@ class ProductController extends Controller
         $file = $request->file('image');
         $images->store($product, $file->get(), $file->extension());
 
-        return response()->json($product->fresh()->load('category:id,name'));
+        return response()->json($this->format($product->fresh()));
     }
 
     /**
@@ -150,6 +175,31 @@ class ProductController extends Controller
     {
         $images->remove($product);
 
-        return response()->json($product->fresh()->load('category:id,name'));
+        return response()->json($this->format($product->fresh()));
+    }
+
+    /** Sociétés qui vendent le produit et leur prix (vide = prix commun). */
+    private function saveCompanies(Product $product, array $data): void
+    {
+        if (!isset($data['companies'])) {
+            return;
+        }
+
+        $product->refresh();
+        $rows = collect($data['companies'])
+            // Vendu partout : seule une société avec son propre prix compte.
+            ->reject(fn ($c) => $product->all_companies && !isset($c['price']))
+            ->mapWithKeys(fn ($c) => [$c['id'] => ['price' => $c['price'] ?? null]]);
+
+        $product->companies()->sync($rows);
+    }
+
+    private function format(Product $product): array
+    {
+        $product->loadMissing(self::RELATIONS);
+
+        return Arr::except($product->toArray(), 'companies') + [
+            'companies' => $product->companies->map(fn ($c) => ['id' => $c->id, 'price' => $c->pivot->price])->values(),
+        ];
     }
 }

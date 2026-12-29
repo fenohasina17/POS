@@ -34,7 +34,7 @@
           <tr class="border-b border-slate-100 text-left">
             <th class="px-5 py-3 text-[10px] font-black uppercase tracking-wide text-slate-400">Produit</th>
             <th class="px-5 py-3 text-[10px] font-black uppercase tracking-wide text-slate-400">Catégorie</th>
-            <th class="px-5 py-3 text-right text-[10px] font-black uppercase tracking-wide text-slate-400">Prix Central</th>
+            <th class="px-5 py-3 text-right text-[10px] font-black uppercase tracking-wide text-slate-400">Prix commun</th>
             <th v-for="r in restaurants" :key="r" class="whitespace-nowrap px-5 py-3 text-right text-[10px] font-black uppercase tracking-wide text-slate-400">{{ r }}</th>
           </tr>
         </thead>
@@ -60,8 +60,14 @@
                   {{ fmt(p.prices[r].price) }}
                 </span>
                 <span v-if="p.prices[r].is_local_override" class="block text-[10px] font-sans font-semibold text-amber-600">
-                  {{ diffLabel(p.prices[r].price, p.central_price) }}
+                  {{ diffLabel(p.prices[r].price, p.prices[r].expected_price) }}
                 </span>
+                <span v-if="!p.prices[r].sold" class="block text-[10px] font-sans font-semibold text-red-600">à retirer</span>
+                <span v-else-if="pending(p.prices[r])" class="block text-[10px] font-sans font-semibold text-red-600">
+                  attendu : {{ fmt(p.prices[r].expected_price) }}
+                </span>
+                <span v-else-if="Number(p.prices[r].expected_price) !== Number(p.central_price) && !p.prices[r].is_local_override"
+                      class="block text-[10px] font-sans font-semibold text-indigo-600">prix de la société</span>
               </template>
               <span v-else class="text-slate-300">—</span>
             </td>
@@ -75,6 +81,9 @@
       </table>
     </div>
 
+    <p v-if="late" class="text-xs text-slate-500">
+      En rouge : la caisse n'applique pas encore le réglage de sa société. Si cela dure plus de 5 minutes, elle est hors connexion ou doit être mise à jour.
+    </p>
     <p v-if="!loading && !restaurants.length" class="text-xs text-slate-400">
       Aucune caisse n'a encore remonté ses prix : ils apparaissent après la prochaine synchronisation du catalogue (toutes les 5 minutes).
     </p>
@@ -106,6 +115,10 @@ function diffLabel(price, central) {
   const d = Number(price) - Number(central)
   return d === 0 ? 'modifié' : `${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}`
 }
+
+// Réglage de la société pas encore appliqué par la caisse
+const pending = x => !x.is_local_override && Number(x.price) !== Number(x.expected_price)
+const late = computed(() => rows.value.some(p => Object.values(p.prices).some(x => !x.sold || pending(x))))
 
 async function load() {
   loading.value = true

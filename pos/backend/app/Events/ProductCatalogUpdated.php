@@ -14,11 +14,13 @@ class ProductCatalogUpdated implements ShouldBroadcastNow
 
     public array $created;
     public array $updated;
+    public array $removed;
 
-    public function __construct(array $created, array $updated)
+    public function __construct(array $created, array $updated, array $removed = [])
     {
         $this->created = $created;
         $this->updated = $updated;
+        $this->removed = $removed;
     }
 
     public function broadcastOn(): Channel

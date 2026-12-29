@@ -67,6 +67,7 @@
             <th class="px-5 py-3 text-[10px] font-black uppercase tracking-wide text-slate-400">Référence</th>
             <th class="px-5 py-3 text-[10px] font-black uppercase tracking-wide text-slate-400">Nom</th>
             <th class="px-5 py-3 text-[10px] font-black uppercase tracking-wide text-slate-400">Catégorie</th>
+            <th v-if="companies.length" class="px-5 py-3 text-[10px] font-black uppercase tracking-wide text-slate-400">Vendu par</th>
             <th class="px-5 py-3 text-[10px] font-black uppercase tracking-wide text-slate-400">Taille</th>
             <th class="px-5 py-3 text-right text-[10px] font-black uppercase tracking-wide text-slate-400">Prix</th>
             <th class="px-5 py-3"></th>
@@ -84,8 +85,14 @@
                 {{ p.category?.name ?? '—' }}
               </span>
             </td>
+            <td v-if="companies.length" class="px-5 py-3 text-xs" :class="p.all_companies ? 'text-slate-400' : 'font-semibold text-slate-700'">
+              {{ soldByLabel(p) }}
+            </td>
             <td class="px-5 py-3 text-slate-500">{{ p.size ?? '—' }}</td>
-            <td class="px-5 py-3 text-right font-mono text-slate-700">{{ fmt(p.price) }}</td>
+            <td class="px-5 py-3 text-right font-mono text-slate-700">
+              {{ fmt(priceShown(p)) }}
+              <span v-if="priceNote(p)" class="block font-sans text-[10px] font-semibold text-indigo-600">{{ priceNote(p) }}</span>
+            </td>
             <td class="px-5 py-3 text-right">
               <div class="flex items-center justify-end gap-2">
                 <button @click="openEdit(p)" class="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600 hover:border-indigo-300 hover:text-indigo-600 transition">
@@ -98,8 +105,8 @@
             </td>
           </tr>
           <tr v-if="!loading && !filteredProducts.length">
-            <td colspan="6" class="px-5 py-10 text-center text-sm text-slate-400">
-              {{ search ? 'Aucun produit ne correspond à la recherche' : 'Aucun produit — importez un fichier Excel ou créez-en un' }}
+            <td :colspan="companies.length ? 7 : 6" class="px-5 py-10 text-center text-sm text-slate-400">
+              {{ products.length ? 'Aucun produit ne correspond à la recherche ou à la société choisie' : 'Aucun produit — importez un fichier Excel ou créez-en un' }}
             </td>
           </tr>
         </tbody>
@@ -108,7 +115,7 @@
 
     <!-- Modal créer / modifier -->
     <div v-if="modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-      <div class="w-full max-w-md rounded-2xl bg-white shadow-xl">
+      <div class="max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-xl">
         <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <h2 class="text-base font-black text-slate-900">{{ editing ? 'Modifier le produit' : 'Nouveau produit' }}</h2>
           <button @click="modal = false" class="text-slate-400 hover:text-slate-600">
@@ -138,7 +145,7 @@
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="mb-1 block text-xs font-semibold text-slate-600">Prix de vente (Ar)</label>
+              <label class="mb-1 block text-xs font-semibold text-slate-600">{{ companies.length ? 'Prix commun (Ar)' : 'Prix de vente (Ar)' }}</label>
               <input v-model.number="form.price" required type="number" min="0" step="1"
                      class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-400 focus:outline-none" />
             </div>
@@ -149,6 +156,29 @@
             </div>
           </div>
           <p class="text-[10px] text-slate-400">La taille est une métadonnée d'affichage Central — elle n'est jamais transmise aux caisses POS.</p>
+          <fieldset v-if="companies.length" class="space-y-2">
+            <legend class="mb-1 text-xs font-semibold text-slate-600">Vendu par</legend>
+            <label class="flex items-center gap-2 text-sm text-slate-700">
+              <input v-model="form.all_companies" type="radio" :value="true" class="accent-indigo-600" /> Toutes les sociétés
+            </label>
+            <label class="flex items-center gap-2 text-sm text-slate-700">
+              <input v-model="form.all_companies" type="radio" :value="false" class="accent-indigo-600" /> Certaines sociétés seulement
+            </label>
+            <div class="divide-y divide-slate-100 rounded-lg border border-slate-200">
+              <div v-for="c in form.companies" :key="c.id" class="flex items-center gap-3 px-3 py-2">
+                <label class="flex min-w-0 flex-1 items-center gap-2 text-sm text-slate-700">
+                  <input v-if="!form.all_companies" v-model="c.sold" type="checkbox" class="h-4 w-4 accent-indigo-600" />
+                  <span class="truncate">{{ c.name }}{{ c.archived ? ' (archivée)' : '' }}</span>
+                </label>
+                <input v-if="form.all_companies || c.sold" v-model="c.price" type="number" min="0" step="1"
+                       :placeholder="`${form.price || 0} (commun)`" :aria-label="`Prix ${c.name} (Ar)`"
+                       class="w-36 rounded-lg border border-slate-200 px-3 py-1.5 text-right text-sm focus:border-indigo-400 focus:outline-none" />
+              </div>
+            </div>
+            <p class="text-[10px] text-slate-400">
+              Prix vide = prix commun. Un point de vente sans société ne vend que les produits de toutes les sociétés, au prix commun.
+            </p>
+          </fieldset>
           <div v-if="editing">
             <label class="mb-1 block text-xs font-semibold text-slate-600">Photo (diffusée à toutes les caisses)</label>
             <div class="flex items-center gap-3">
@@ -202,6 +232,7 @@
 import { ref, computed, onMounted } from 'vue'
 import api from '@/utils/api'
 import { fmt } from '@/utils/formatters'
+import { useCompanyStore } from '@/stores/company'
 
 const products   = ref([])
 const categories  = ref([])
@@ -225,10 +256,39 @@ const categoryError    = ref('')
 const newCategoryName = ref('')
 const form = ref({ ref: '', name: '', category_id: '', price: 0, size: '' })
 
+// ── Sociétés : qui vend le produit, et à quel prix ──
+const companyStore = useCompanyStore()
+const companies = computed(() => companyStore.options)
+const selectedId = computed(() => Number(companyStore.selected) || null)
+const settingOf = (p, id) => p.companies.find(c => c.id === id)
+
+// Société archivée : montrée seulement si elle a déjà un réglage à conserver.
+const companyForm = p => companies.value
+  .map(c => ({ ...c, sold: !!(p && settingOf(p, c.id)), price: p ? settingOf(p, c.id)?.price ?? '' : '' }))
+  .map(c => ({ ...c, price: c.price === '' ? '' : Number(c.price) }))
+  .filter(c => !c.archived || c.sold)
+
+function soldByLabel(p) {
+  if (p.all_companies) return 'Toutes'
+  return p.companies.map(c => companies.value.find(x => x.id === c.id)?.name).filter(Boolean).join(', ') || 'Aucune société'
+}
+
+const priceShown = p => settingOf(p, selectedId.value)?.price ?? p.price
+
+function priceNote(p) {
+  if (selectedId.value) return settingOf(p, selectedId.value)?.price != null ? `commun : ${fmt(p.price)}` : ''
+  const n = p.companies.filter(c => c.price !== null).length
+  return n ? `${n} prix de société` : ''
+}
+
+// Produits de la société choisie en haut de l'écran
+const companyProducts = computed(() => !companyStore.selected ? products.value
+  : products.value.filter(p => p.all_companies || settingOf(p, selectedId.value)))
+
 const filteredProducts = computed(() => {
   const q = search.value.trim().toLowerCase()
-  if (!q) return products.value
-  return products.value.filter(p =>
+  if (!q) return companyProducts.value
+  return companyProducts.value.filter(p =>
     p.name.toLowerCase().includes(q) ||
     p.ref.toLowerCase().includes(q) ||
     (p.category?.name ?? '').toLowerCase().includes(q)
@@ -264,7 +324,7 @@ async function togglePriceEditable(c) {
 
 function openCreate() {
   editing.value = null
-  form.value = { ref: '', name: '', category_id: '', price: 0, size: '' }
+  form.value = { ref: '', name: '', category_id: '', price: 0, size: '', all_companies: true, companies: companyForm(null) }
   newCategoryName.value = ''
   error.value = ''
   modal.value = true
@@ -272,7 +332,7 @@ function openCreate() {
 
 function openEdit(p) {
   editing.value = p
-  form.value = { ref: p.ref, name: p.name, category_id: p.category_id, price: Number(p.price), size: p.size ?? '' }
+  form.value = { ref: p.ref, name: p.name, category_id: p.category_id, price: Number(p.price), size: p.size ?? '', all_companies: p.all_companies, companies: companyForm(p) }
   newCategoryName.value = ''
   error.value = ''
   modal.value = true
@@ -344,6 +404,9 @@ async function save() {
     }
 
     const payload = { ...form.value, category_id: categoryId, size: form.value.size || null }
+    payload.companies = form.value.companies
+      .filter(c => form.value.all_companies || c.sold)
+      .map(c => ({ id: c.id, price: c.price === '' ? null : c.price }))
 
     if (editing.value) {
       await api.put(`/catalog-products/${editing.value.id}`, payload)

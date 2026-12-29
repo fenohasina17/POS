@@ -38,11 +38,12 @@ class SyncCatalog extends Command
 
         $created = count($result['created']);
         $updated = count($result['updated']);
-        $this->line("  Créés : {$created} — Modifiés : {$updated}");
+        $removed = count($result['removed']);
+        $this->line("  Créés : {$created} — Modifiés : {$updated} — Retirés : {$removed}");
 
-        if ($created > 0 || $updated > 0) {
+        if ($created > 0 || $updated > 0 || $removed > 0) {
             try {
-                event(new ProductCatalogUpdated($result['created'], $result['updated']));
+                event(new ProductCatalogUpdated($result['created'], $result['updated'], $result['removed']));
             } catch (\Throwable $e) {
                 // Le catalogue est déjà à jour en base à ce stade — un souci de
                 // notification temps réel ne doit pas faire échouer la commande.

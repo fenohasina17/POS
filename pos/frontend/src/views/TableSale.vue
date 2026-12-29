@@ -110,7 +110,7 @@
               Tous
             </button>
             <button
-              v-for="category in categories"
+              v-for="category in categories.filter((c) => c.products?.length)"
               :key="category.id"
               class="rounded-lg px-2 py-2 text-[9px] font-black uppercase tracking-widest transition-all active:scale-95 border shadow-sm truncate"
               :class="
@@ -420,6 +420,7 @@ import InvoiceModal from './InvoiceModal.vue'
 import Profile from './Profile.vue'
 import placeholderImage from '../assets/avatar.png'
 import { useCategories } from '@/composables/useCategories'
+import { onProductsWithdrawn } from '@/composables/useCatalogNotifications'
 import { tableService } from '@/services/tableService'
 import { printingService } from '@/services/printing/PrintingService'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
@@ -991,6 +992,8 @@ watch(
   },
   { immediate: true },
 )
+
+onProductsWithdrawn(() => loadCategories(true))
 
 onMounted(async () => {
   await loadCategories()

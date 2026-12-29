@@ -60,7 +60,7 @@ class CatalogSyncImagesTest extends TestCase
         Http::fake([
             'central.test/api/catalog/images/*' => fn () => $this->imageResponse
                 ?? Http::response('JPEGDATA', 200, ['Content-Type' => 'image/jpeg']),
-            'central.test/api/catalog' => fn () => Http::response(['categories' => ['Pizza GM'], 'products' => [$this->catalogRow]]),
+            'central.test/api/catalog?*' => fn () => Http::response(['categories' => ['Pizza GM'], 'products' => [$this->catalogRow]]),
         ]);
     }
 

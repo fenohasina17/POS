@@ -216,6 +216,8 @@
                       <span v-if="n.created > 0">{{ n.created }} nouveau{{ n.created > 1 ? 'x' : '' }} produit{{ n.created > 1 ? 's' : '' }}</span>
                       <span v-if="n.created > 0 && n.updated > 0"> · </span>
                       <span v-if="n.updated > 0">{{ n.updated }} modifié{{ n.updated > 1 ? 's' : '' }}</span>
+                      <span v-if="n.removed > 0 && (n.created > 0 || n.updated > 0)"> · </span>
+                      <span v-if="n.removed > 0">{{ n.removed }} retiré{{ n.removed > 1 ? 's' : '' }} de la vente</span>
                     </p>
                     <p class="mt-0.5 text-[10px] text-slate-400">{{ formatNotifTime(n.at) }}</p>
                   </div>

@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 // État partagé au niveau du module — un seul flux de notifications pour toute
 // l'app (Dashboard.vue est le shell persistant), pas de persistance au-delà
@@ -19,6 +19,7 @@ function subscribe() {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       created: e.created?.length ?? 0,
       updated: e.updated?.length ?? 0,
+      removed: e.removed?.length ?? 0,
       at: new Date(),
     })
     unreadCount.value++
@@ -33,6 +34,14 @@ function unsubscribe() {
 
 function markAllRead() {
   unreadCount.value = 0
+}
+
+/**
+ * Écran de vente ouvert : le recharger quand des produits quittent la vente,
+ * sinon le caissier choisirait un article que la caisse refuse d'encaisser.
+ */
+export function onProductsWithdrawn(reload) {
+  watch(notifications, ([latest]) => latest?.removed > 0 && reload(), { deep: 1 })
 }
 
 export function useCatalogNotifications() {
