@@ -63,7 +63,8 @@ class Sale extends Model
                 $pos = PointOfSale::find($sale->point_of_sale_id);
                 $prefix = strtoupper($pos?->code ?? $pos?->name ?? 'POS');
 
-                $lastSale = static::where('point_of_sale_id', $sale->point_of_sale_id)
+                // Ventes supprimées comprises : leur numéro reste pris en base.
+                $lastSale = static::withTrashed()->where('point_of_sale_id', $sale->point_of_sale_id)
                     ->orderBy('id', 'desc')
                     ->first();
 
