@@ -34,7 +34,11 @@
         <input type="date" v-model="filters.date_to" @change="applyFilters"
           class="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-indigo-300" />
         <button @click="resetFilters" class="text-xs text-slate-400 hover:text-slate-600 transition-colors">Réinitialiser</button>
-        <ExportButton :date-from="filters.date_from" :date-to="filters.date_to" :restaurant-id="filters.restaurant_id" />
+        <ExportButton
+          endpoint="/export/sales"
+          :filename="`ventes_${filters.date_from}_${filters.date_to}`"
+          :params="{ date_from: filters.date_from, date_to: filters.date_to, terminal_id: filters.terminal_id || undefined, region: filters.region || undefined }"
+        />
       </div>
     </div>
 
@@ -490,7 +494,7 @@ let stopListening
 onMounted(() => {
   store.fetch()
   termStore.fetchAll()
-  interval = setInterval(() => store.fetch(), 30_000)
+  interval = setInterval(applyFilters, 30_000)
   stopListening = onActivity(company.channels, '.terminal.data', () => applyFilters())
 })
 onUnmounted(() => {

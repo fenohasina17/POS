@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\RemoteSale;
 use App\Models\RemoteOrderLine;
+use App\Models\Terminal;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Carbon\Carbon;
@@ -23,6 +24,10 @@ class ExportController extends Controller
             ->whereBetween('remote_created_at', [$dateFrom, $dateTo])
             ->when($request->terminal_id,  fn($q) => $q->where('terminal_id',  $request->terminal_id))
             ->when($request->seller_name,  fn($q) => $q->where('seller_name',  $request->seller_name))
+            // Comme le tableau de bord : tous les terminaux de la région, les
+            // ventes étant déjà filtrées par leur propre société.
+            ->when($request->region, fn($q) => $q->whereIn('terminal_id',
+                Terminal::withoutGlobalScope('company')->where('region', $request->region)->select('terminal_id')))
             ->orderBy('remote_created_at')
             ->get();
 

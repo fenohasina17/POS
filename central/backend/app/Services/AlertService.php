@@ -130,6 +130,9 @@ class AlertService
             // PostgreSQL n'autorise pas un alias du SELECT dans HAVING
             // (contrairement à MySQL) — il faut répéter l'agrégation.
             ->havingRaw('COUNT(*) >= ?', [self::CANCELLED_SPIKE])
+            // get() avant each() : each() seul pagine avec un tri par id, refusé
+            // par PostgreSQL sur une requête groupée.
+            ->get()
             ->each(function ($group) {
                 Alert::updateOrCreate(
                     [
