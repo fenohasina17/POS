@@ -27,6 +27,10 @@ use Illuminate\Support\Facades\Auth;
 
 class SaleController extends Controller
 {
+    private const LINE_MESSAGES = [
+        'orderlines.*.product_id.exists' => 'Un produit n\'est pas vendu dans ce point de vente.',
+    ];
+
     protected SaleService $saleService;
     protected ?PrintGroupingService $printGroupingService = null;
     protected $cashTransactionService;
@@ -1669,16 +1673,11 @@ class SaleController extends Controller
                 'orderlines' => 'required|array',
                 'orderlines.*.product_id' => [
                     'required',
-                    Rule::exists('products', 'id')->where(function ($query) use ($activePosId, $isAdmin, $request) {
-                        $targetPosId = $isAdmin ? ($request->input('point_of_sale_id') ?? $activePosId) : $activePosId;
-                        if ($targetPosId) {
-                            $query->whereHas('pointsOfSale', fn($q) => $q->where('point_of_sales.id', $targetPosId));
-                        }
-                    }),
+                    $this->sellableIn($sale),
                 ],
                 'orderlines.*.quantity' => 'required|integer|min:1',
                 'orderlines.*.price' => 'required|numeric|min:0',
-            ]);
+            ], self::LINE_MESSAGES);
 
             // Optionnel : Restreindre la modification aux ventes "pending" ou aux admins
             if ($sale->status === 'completed' && !$isAdmin) {
@@ -1717,6 +1716,8 @@ class SaleController extends Controller
                 'sale' => $sale
             ]);
 
+        } catch (ValidationException $e) {
+            return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             \Log::error('replaceOrderLines Error: ' . $e->getMessage());
@@ -1772,16 +1773,15 @@ class SaleController extends Controller
                 'orderlines' => 'sometimes|array',
                 'orderlines.*.product_id' => [
                     'required',
-                    Rule::exists('products', 'id')->where(function ($query) use ($activePosId, $isAdmin, $request) {
-                        $targetPosId = $isAdmin ? ($request->input('point_of_sale_id') ?? $activePosId) : $activePosId;
-                        if ($targetPosId) {
-                            $query->whereHas('pointsOfSale', fn($q) => $q->where('point_of_sales.id', $targetPosId));
-                        }
-                    }),
+                    $this->sellableIn($sale),
                 ],
                 'orderlines.*.quantity' => 'required|integer|min:1',
                 'orderlines.*.price' => 'required|numeric|min:0',
-            ]);
+            ], self::LINE_MESSAGES);
+
+            if (isset($validated['orderlines']) && $sale->status === 'completed' && !$isAdmin) {
+                return response()->json(['error' => 'Les ventes terminées ne peuvent pas être modifiées par des non-administrateurs.'], 422);
+            }
 
             DB::beginTransaction();
 
@@ -1815,6 +1815,8 @@ class SaleController extends Controller
                 'data' => $sale
             ]);
 
+        } catch (ValidationException $e) {
+            return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);
         } catch (ModelNotFoundException $e) {
             return response()->json(['error' => 'Vente non trouvée'], 404);
         } catch (\Exception $e) {
@@ -1842,5 +1844,16 @@ class SaleController extends Controller
             DB::rollBack();
             return response()->json(['error' => $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * Produits acceptés dans une vente que l'on modifie : ceux de son point de
+     * vente, et ceux qu'elle contient déjà même s'ils n'y sont plus vendus.
+     */
+    private function sellableIn(Sale $sale): \Illuminate\Validation\Rules\Exists
+    {
+        return Rule::exists('products', 'id')->where(fn ($query) => $query->where(fn ($q) => $q
+            ->whereIn('id', DB::table('point_of_sale_product')->select('product_id')->where('point_of_sale_id', $sale->point_of_sale_id))
+            ->orWhereIn('id', DB::table('order_lines')->select('product_id')->where('sale_id', $sale->id))));
     }
 }
