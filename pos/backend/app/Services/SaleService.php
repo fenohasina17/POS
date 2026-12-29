@@ -98,7 +98,7 @@ class SaleService
     protected function createCashTransactions(Sale $sale, CashRegisterSession $session, string $type = 'sale'): void
     {
         // On supprime d'éventuelles transactions existantes pour cette vente pour éviter les doublons
-        CashTransaction::where('sale_id', $sale->id)->where('type', $type)->delete();
+        CashTransaction::where('sale_id', $sale->id)->where('type', $type)->get()->each->delete();
 
         foreach ($sale->payments as $salePayment) {
             if ($this->isCashPayment($salePayment->payment_id)) {

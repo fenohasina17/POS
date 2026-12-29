@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class CashTransaction extends Model
 {
+    use \App\Models\Traits\SignalsDeletion;
+
     protected $fillable = [
         'session_id',
         'sale_id',
@@ -15,6 +17,11 @@ class CashTransaction extends Model
         'created_by', 
         
     ];
+
+    protected function deletionKeys(): array
+    {
+        return ['id', 'session_id'];
+    }
 
     /**
      * Relation : Une transaction appartient à une session de caisse

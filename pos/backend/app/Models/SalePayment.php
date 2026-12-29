@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class SalePayment extends Model
 {
-    use HasFactory;
+    use HasFactory, \App\Models\Traits\SignalsDeletion;
 
     protected $table = 'sale_payments';
 
@@ -23,6 +23,11 @@ class SalePayment extends Model
     protected $casts = [
         'amount' => 'decimal:2',
     ];
+
+    protected function deletionKeys(): array
+    {
+        return ['id', 'sale_id'];
+    }
 
     // ========== RELATIONS ==========
 
